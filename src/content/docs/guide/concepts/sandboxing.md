@@ -71,9 +71,10 @@ plugin holds no filesystem handle whatever it asks for. If the `permissions` blo
 this key is missing, it defaults to `none`.
 
 The three list keys accept glob patterns, so `*.github.com` covers every GitHub subdomain. In
-all three, a wildcard stops at a `/`, and `**` means the same as `*`. This matters for `exec`, where a
-path has separators; host and variable names rarely do. Any key inside `permissions` other than these
-four is a configuration error, which keeps a typo from silently widening or narrowing a grant.
+all three, a wildcard stops at a path separator (`/`, and on Windows also `\`), and `**` means the
+same as `*`. This matters for `exec`, where a path has separators; host and variable names rarely
+do. Any key inside `permissions` other than these four is a configuration error, which keeps a typo
+from silently widening or narrowing a grant.
 
 ## Programs a Plugin Runs
 
@@ -131,9 +132,8 @@ to: `git` through `-c` options, aliases, and hooks, `docker` through `run -v`, `
 build tasks, `npm` through scripts, and any shell or interpreter (`sh`, `python`, `node`) by
 design. An `exec` grant therefore gives the plugin roughly what that program can do with your
 access, which for these is close to full trust. Keep these grants narrow. A grant is not limited
-to the program: the plugin itself can read every variable the pattern
-matches, and can set it on any program it is allowed to run, except the variables that can never be
-set (listed above). Grant
+to the program: the plugin itself can read every variable the pattern matches, and can set it on
+any program it is allowed to run, except the variables that can never be set (listed above). Grant
 `SSH_AUTH_SOCK` and not `SSH_*`, and never `*` unless you trust the plugin with the whole host
 environment.
 

@@ -28,8 +28,8 @@ implements the `moonlit:plugin` world. Every plugin exports four functions:
 A plugin never reaches the network or the filesystem on its own. It imports a small set of host
 capabilities instead: structured logging, reads of the accumulated configuration, progress
 reporting, and a permission-gated subprocess API, alongside the standard `wasi:http`,
-`wasi:filesystem`, and `wasi:cli` interfaces. The engine sits in front of all of them, but a program the
-plugin starts runs natively once it is running (see below).
+`wasi:filesystem`, and `wasi:cli` interfaces. The engine sits in front of all of them, but a
+program the plugin starts runs natively, outside the sandbox (see below).
 
 ## Plugin URL Schemes
 
