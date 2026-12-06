@@ -217,10 +217,10 @@ it sees only the baseline environment. Grant each plugin only what its job needs
 Enforcement happens at the engine boundary, not inside plugin code, so it does not depend on a
 plugin author remembering to check permissions before making a call. The plugin's own
 WebAssembly code has no path to an ungranted host, program, or variable in the first place. Each
-`exec` entry extends that reach to what the program can do with your access, so review is still
-cheap: reading a pipeline's `permissions` blocks tells you which hosts, variables, and programs a
-plugin gets, and which programs deserve your trust, without reading the plugin's source or taking
-its documentation on faith.
+`exec` entry extends that reach to what the program can do with your access. Review stays cheap
+all the same: reading a pipeline's `permissions` blocks tells you which hosts, variables, and
+programs a plugin gets, and which programs deserve your trust, without reading the plugin's source
+or taking its documentation on faith.
 
 ## Next Steps
 

@@ -78,7 +78,8 @@ crate. When one of those changes, update the matching page in the same change:
 | PDK surface | `reference/plugin-development.md` |
 
 Example pipelines are held to the same standard as the engine: permissions are deny-by-default, so
-every snippet has to grant the `exec`, `network`, and `filesystem` access its plugins actually need.
+every snippet has to grant the `exec`, `network`, `env`, and `filesystem` access its plugins
+actually need.
 
 ## Versioning
 
