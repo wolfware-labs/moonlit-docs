@@ -149,6 +149,9 @@ warn  blocked from running 'docker' (add it to permissions.exec)
 warn  blocked from using 'GIT_AUTHOR_NAME' (add it to permissions.env)
 ```
 
+The examples show the key to add in parentheses. The engine separates it from the target with a dash
+instead, so the exact text differs slightly.
+
 A refusal also fails the call, with the same text in the error, unless the plugin declared that
 permission as optional, which a plugin does for something it can work without. For an optional
 permission the engine does not fail the call and the warning stays, but the plugin still gets the
