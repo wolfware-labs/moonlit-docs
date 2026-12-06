@@ -193,9 +193,9 @@ variables and the ones the plugin's `env` grant matches, then the variables in `
 in `env` that the grant does not cover, any of `PATH`, `GCONV_PATH`, `LOCPATH`, `LD_*`, and
 `DYLD_*` (on Windows also `PATHEXT` and `COMSPEC`), and a name that is empty or contains `=` or a
 NUL character refuse the whole call. The child starts in the working directory, or in a `cwd`
-inside it; a `cwd` outside it is refused (a folder that does not exist is an ordinary spawn error), and so is a `program` path that contains `..`. Each
+inside it; a `cwd` outside it is refused (a folder that does not exist is an ordinary spawn error), and so is a `program` path with a `..` component. Each
 refusal logs a warning and returns one of these errors. A denied program returns
-`Err("program '<name>' not permitted")`. A program path with `..` returns
+`Err("program '<name>' not permitted")`. A program path with a `..` component returns
 `Err("program '<name>' not permitted: its path contains '..'")`. Refused variables return one
 `Err("setting '<name>' for '<program>' is not permitted")` that lists every refused name. A refused
 folder returns `Err("running '<program>' in '<folder>' is not permitted")`. Handling the error

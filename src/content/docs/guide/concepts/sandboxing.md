@@ -106,7 +106,7 @@ What the engine does control:
   runs.
 - **It starts inside the working directory.** With no `cwd`, the program starts in the working
   directory. A `cwd` that resolves to that folder or one inside it is accepted. Any other folder
-  is refused, whatever the plugin was granted. A program path that contains `..` is refused too.
+  is refused, whatever the plugin was granted. A program path with a `..` component is refused too.
   A folder that does not exist fails the spawn with an ordinary error and no denial. The rule
   sets where the program starts. It does not stop the program from changing folders.
 
@@ -156,7 +156,8 @@ A refusal also fails the call, with the same text in the error, unless the plugi
 permission as optional, which a plugin does for something it can work without. For an optional
 permission the engine does not fail the call and the warning stays, but the plugin still gets the
 refusal as an error from the host call, so the step carries on only if the plugin handles that
-error and does not return it. A program given by path adds a reminder that a wildcard in a grant does not match a path separator.
+error and does not return it. A program given by path adds a reminder that a wildcard in a grant does
+not match a path separator.
 
 Some refusals come from the rules above and not from a missing grant, such as setting `PATH` or
 running a program outside the working directory. No `permissions` entry would allow them, so the
