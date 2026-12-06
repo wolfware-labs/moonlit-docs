@@ -96,7 +96,7 @@ impl Middleware for Greet {
 | `ctx.progress(msg)` | live sub-step progress shown under the step spinner |
 | `ctx.working_dir()` / `ctx.step_name()` | the step's working directory and name |
 | `ctx.get_config(path)` / `ctx.get_config_as::<T>(path)` | read `$()`-substituted configuration by `:`-separated path, beyond what the step's own `config:` declared |
-| `ctx.command(program)` | build a subprocess call, permission-checked against the plugin's `exec` allowlist; `run()`, `stream(LineHandler)`, or `spawn()` it |
+| `ctx.command(program)` | build a subprocess call, permission-checked against the plugin's `exec` allowlist; `run()`, `stream(LineHandler)`, or `spawn()` it. The child gets a baseline environment plus the host variables `env` matches, and a variable you set on it must be covered by `env` |
 | `ctx.http()` | a small blocking HTTP client over `wasi:http`, gated by the `network` allowlist |
 | `ctx.env()` | environment variable access, filtered by the `env` grant |
 | `ctx.clock()` | a monotonic clock: `now()`, `start()` for a stopwatch, `sleep_ms()` |
@@ -226,7 +226,7 @@ plugins:
       exec: ["some-tool"]     # whatever your middlewares actually call out to
 ```
 
-Remember that the sandbox is deny-by-default: grant the plugin the hosts, programs, environment variables, and filesystem access its middlewares need, and nothing more. See [Sandboxing](../concepts/sandboxing.md).
+Remember that the sandbox is deny-by-default: grant the plugin the hosts, programs, environment variables, and filesystem access its middlewares need, and nothing more. That includes the variables a program your plugin runs needs, and the ones your plugin sets on it: a program does not inherit the host's environment, and if you set a variable whose name `env` does not cover, the engine refuses the whole spawn. See [Sandboxing](../concepts/sandboxing.md#programs-a-plugin-runs).
 
 ## Next Steps
 

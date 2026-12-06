@@ -18,12 +18,11 @@ for example from a non-Rust language with its own component tooling.
 
 ## Where it lives
 
-The canonical file is `crates/engine/wit/moonlit-plugin.wit` in the Moonlit source tree; the
-`moonlit-pdk` crate vendors an identical copy at `crates/pdk/wit/moonlit-plugin.wit`, and a test asserts
-the two never drift. Every plugin component targets the `plugin` world of package
-`moonlit:plugin@0.3.0`.
+The canonical file is `crates/pdk/wit/moonlit-plugin.wit` in the Moonlit source tree, and the
+engine generates its host-side bindings from that same folder. Every plugin component targets the
+`plugin` world of package `moonlit:plugin@0.3.0`.
 
-The engine also carries a `plugin-host` world (`crates/engine/wit/host.wit`) that is identical to
+The folder also holds a `plugin-host` world (`crates/pdk/wit/host.wit`) that is identical to
 `plugin` minus the `wasi:http` import; it exists only so the host-side bindings can be generated,
 and outgoing HTTP is linked at run time instead. Plugin authors never target it.
 
@@ -187,8 +186,25 @@ guest sides once bound into Rust.
   (block for the exit code), and `kill`.
 
 The `cwd` and `env` fields apply to the spawned OS process, and `stdin` is written to the child
-and then closed; a command without `stdin` sees end-of-file immediately. A denied program logs a
-warning naming it and returns `Err("program '<name>' not permitted")`.
+and then closed; a command without `stdin` sees end-of-file immediately.
+
+The engine starts the child with an empty environment, then adds a fixed baseline of host variables
+and the ones the plugin's `env` grant matches, then the variables in `env`. A variable in `env` that
+the grant does not cover, one that no grant unlocks (`PATH` and the others the Sandboxing page
+lists), and a name that is empty or contains `=` or a NUL character refuse the whole call. The child
+starts in the working directory, or in a `cwd` inside it; a `cwd` outside it is refused (a folder
+that does not exist is an ordinary spawn error), and so is a `program` path with a `..` component
+or, on Windows, one that names a drive without a root. Each refusal logs a warning and returns one
+of these errors. A denied program returns
+`Err("program '<name>' not permitted")`. A program path with a `..` component returns
+`Err("program '<name>' not permitted: its path contains '..'")`, and on Windows a program that names
+a drive without a root, such as `C:tool.exe`, returns
+`Err("program '<name>' not permitted: it names a drive without a root")`. Refused variables return one
+`Err("setting '<name>' for '<program>' is not permitted")` that lists every refused name. A refused
+folder returns `Err("running '<program>' in '<folder>' is not permitted")`. Handling the error does
+not save the call: when it returns, the engine fails it with the refusal, unless the plugin declared
+the refused permission optional, and a refusal under a fixed rule fails it in any case.
+See [Sandboxing](../guide/concepts/sandboxing.md#programs-a-plugin-runs) for the full rules.
 
 ## `world plugin`: imports and exports
 

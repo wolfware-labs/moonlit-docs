@@ -23,7 +23,7 @@ across its own middlewares within a run, so `git.latest-tag` can stash a resolve
 
 ## Resolving a plugin source
 
-Each `plugins[].url` is parsed into a `PluginSource` by scheme (`crates/engine/src/resolve/mod.rs`):
+Each `plugins[].url` is parsed into a `PluginSource` by scheme (`crates/engine/src/plugin/resolver/model.rs`):
 
 ```rust
 pub enum PluginSource {
@@ -103,20 +103,21 @@ stored for the host, the pull is anonymous.
 
 ## Capability enforcement at the host boundary
 
-A resolved, cached component is instantiated with no ambient access at all. Every capability it can
-reach is one the engine explicitly wires into that instance's `Linker`, gated by the plugin's
-`permissions` grant. Omit the block and every grant defaults to empty, or to `none` for the
-filesystem. Enforcement lives at four points, each sitting at the boundary where the corresponding
-WASI or `moonlit:plugin` import is satisfied:
+A resolved, cached component is instantiated with no ambient access at all. The engine wires each
+capability the component imports into that instance's `Linker`, gated by the plugin's `permissions`
+grant. A program the plugin starts is not covered once it runs; see
+[Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs). Omit the block and
+every grant defaults to empty, or to `none` for the filesystem. Enforcement lives at four points, each
+sitting at the boundary where the corresponding WASI or `moonlit:plugin` import is satisfied:
 
 | Grant | Enforced in | Mechanism |
 |---|---|---|
-| `network` | `crates/engine/src/host/net.rs` (`AllowlistHooks`) | Wraps the `send_request` hook of `wasi:http/outgoing-handler`. The request's authority is matched against a `GlobSet` built from `permissions.network`. A miss is denied and logged as a warning naming the blocked host and the `permissions` key to add, and the request never leaves the sandbox. |
-| `exec` | `crates/engine/src/host/imports.rs` (`ProcessHost::spawn`/`run`) | The `moonlit:plugin/process` implementation checks `cmd.program` against a `GlobSet` built from `permissions.exec` before spawning anything, and a miss is denied and logged the same way. What does get spawned is an ordinary OS process: its `cwd` and `env` come from the command, and its stdout and stderr are streamed back line by line. |
-| `env` | `crates/engine/src/host/perms.rs` (`filter_env`) | The process env snapshot is glob-filtered against `permissions.env` *before* it reaches `WasiCtxBuilder`. Non-matching variables are never visible inside the sandbox, not merely hidden by convention. |
-| `filesystem` | `crates/engine/src/host/perms.rs` (`filesystem_perms`) | Maps the `none \| read-only \| read-write` grant to WASI `DirPerms`/`FilePerms`, then either preopens the working directory or, for `none`, skips the preopen entirely. A denied plugin holds no filesystem handle at all, whatever it asks for. |
+| `network` | `crates/engine/src/plugin/host/net.rs` (`AllowlistHooks`) | Wraps the `send_request` hook of `wasi:http/outgoing-handler`. The request's host, without a port, is matched against a `GlobSet` built from `permissions.network`. A miss is denied and logged as a warning naming the blocked host and the `permissions` key to add, and the request never leaves the sandbox. |
+| `exec` | `crates/engine/src/plugin/host/state.rs` (`ProcessHost::spawn`/`run`), `child_process.rs` | The `moonlit:plugin/process` implementation checks `cmd.program` against a `GlobSet` built from `permissions.exec` before spawning anything, and a miss is denied and logged the same way. `*` and `?` in the grant never match a path separator (a `[!...]` class or a range that spans `/` can, so leave classes out), and a program path with a `..` component, or on Windows one that names a drive without a root, is refused. What does get spawned is an ordinary operating-system process, started with the environment and folder that [Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs) describes. Its stdout and stderr are streamed back line by line. |
+| `env` | `crates/engine/src/plugin/host/auth.rs` (`filter_env`) | The process env snapshot is glob-filtered against `permissions.env` *before* it reaches `WasiCtxBuilder`. Non-matching variables are never visible inside the sandbox, not merely hidden by convention. The same filter picks the host variables a spawned program inherits. |
+| `filesystem` | `crates/engine/src/plugin/host/auth.rs` (`filesystem_perms`) | Maps the `none \| read-only \| read-write` grant to WASI `FsPerms`, then either preopens the working directory or, for `none`, skips the preopen entirely. A denied plugin holds no filesystem handle at all, whatever it asks for. |
 
-All four come together in `PluginInstance::instantiate` (`crates/engine/src/host/mod.rs`), which builds the
+All four come together in `Plugin::instantiate` (`crates/engine/src/plugin/mod.rs`), which builds the
 `Linker` (WASI p2, WASI-HTTP, `moonlit:plugin/host`, and `moonlit:plugin/process`), constructs the
 per-instance `WasiCtx` from the permission mappings above, and instantiates the component against it.
 None of this varies by plugin source: components resolved from `oci://`, `file://`, and

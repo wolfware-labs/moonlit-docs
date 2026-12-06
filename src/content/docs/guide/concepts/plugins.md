@@ -28,7 +28,8 @@ implements the `moonlit:plugin` world. Every plugin exports four functions:
 A plugin never reaches the network or the filesystem on its own. It imports a small set of host
 capabilities instead: structured logging, reads of the accumulated configuration, progress
 reporting, and a permission-gated subprocess API, alongside the standard `wasi:http`,
-`wasi:filesystem`, and `wasi:cli` interfaces. The engine sits in front of all of them.
+`wasi:filesystem`, and `wasi:cli` interfaces. [Sandboxing](./sandboxing.md) says what the grants
+cover; a program the plugin starts keeps your own access.
 
 ## Plugin URL Schemes
 
@@ -113,7 +114,12 @@ plugins:
 If the block is present but `filesystem` is missing, it defaults to `none`. A key the block does not
 recognize is a configuration error. When a plugin tries to use something it was not granted, an
 ungranted host or program for instance, the run output names the blocked target and the
-`permissions` key that would have allowed it.
+`permissions` key that would have allowed it. A few refusals come from fixed rules instead and name
+no key, because no grant allows them; they always fail the call.
+
+A program a plugin runs is outside the sandbox: it runs natively, with your own access and the
+arguments the plugin chooses. [Programs a Plugin Runs](./sandboxing.md#programs-a-plugin-runs) has the
+rules for its environment and folder, and why an `exec` grant is trust in that program.
 
 ## Plugin Configuration
 
