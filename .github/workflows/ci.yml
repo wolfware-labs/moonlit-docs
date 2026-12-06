@@ -19,6 +19,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-fund --no-audit
+      # The production tree only. The dev tree (semantic-release and the npm it bundles) never ships and
+      # is not loaded by the release config, so Dependabot alerts cover it.
+      - run: npm audit --omit=dev --audit-level=low
       - run: npm run typecheck
       # Fails on a dead internal link.
       - run: npm run build
@@ -29,5 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Every base image is pinned by digest, so a moved tag cannot change what the build pulls.
+      - run: "! grep -nE '^FROM [^@]+$' Dockerfile"
       - run: docker build -t moonlit-docs:ci .
       - run: bash scripts/smoke-image.sh moonlit-docs:ci

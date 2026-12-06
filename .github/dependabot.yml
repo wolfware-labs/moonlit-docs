@@ -1,0 +1,59 @@
+version: 2
+
+# npm and actions versions younger than 14 days wait. Base images have no cooldown (below).
+updates:
+  # Production and dev dependencies. CI audits the production tree on every pull request.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Actions are pinned to commit SHAs, which only helps if something moves them.
+  # Dependabot rewrites the SHA and its trailing version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Both FROM lines are pinned by full version tag and digest, so Dependabot moves the tag and
+  # the digest together. The prefix is fix because the served image is what ships: a base-image
+  # bump must release (release.config.mjs) and reach the cluster.
+  # No cooldown: Dependabot raises no security updates for base images, so a cooldown would hold
+  # back every base-image security fix for 14 days.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: fix
+      include: scope
+    # node stays on the major in .nvmrc; moving it is a hand change together with .nvmrc.
+    # nginx odd minors are mainline releases, and a minor bump would leave the stable line; the
+    # next stable minor is also a hand change.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: nginx
+        update-types: ["version-update:semver-minor"]
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]

@@ -16,9 +16,52 @@ trap cleanup EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "ok: $1"; }
 
-cid="$(docker run -d -p 127.0.0.1::80 "$image")" || fail "container starts"
-port="$(docker port "$cid" 80/tcp | head -1 | sed 's/.*://')"
+# The image's own healthcheck runs every second, start period included, so the health wait below is short.
+cid="$(docker run -d --health-interval=1s --health-start-interval=1s -p 127.0.0.1::8080 "$image")" ||
+  fail "container starts"
+# The container's state and its last log lines, for the failure messages of checks that a dead container fails.
+container_state() {
+  echo "container $(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || echo gone);" \
+    "last log lines: $(docker logs --tail 5 "$cid" 2>&1 | tr '\n' ' ')"
+}
+
+# docker port fails once the container has exited, so a failed call leaves the port empty.
+port="$(docker port "$cid" 8080/tcp 2>/dev/null | head -1 | sed 's/.*://')" || port=""
+[ -n "$port" ] || fail "the container publishes 8080 ($(container_state))"
 base="http://127.0.0.1:$port"
+
+# The UIDs of every nginx process (master and workers) in the container, one per line.
+# docker top runs ps on the host, so with no user namespace remap they are the container's UIDs.
+nginx_uids() {
+  docker top "$cid" -o pid,uid,comm | awk 'NR > 1 && $3 == "nginx" { print $2 }'
+}
+
+# docker top fails once the container has exited, so a failed call counts as no process yet.
+uids=""
+for _ in $(seq 1 20); do
+  uids="$(nginx_uids 2>/dev/null)" || uids=""
+  [ -z "$uids" ] || break
+  sleep 0.5
+done
+[ -n "$uids" ] ||
+  fail "an nginx process runs in the container ($(container_state))"
+while read -r uid; do
+  [ "$uid" != 0 ] || fail "nginx runs as a non-root user (got uids: ${uids//$'\n'/ })"
+done <<< "$uids"
+ok "nginx runs as a non-root user"
+
+# The nginx base image also exposes 80/tcp, and a Dockerfile cannot remove an inherited EXPOSE.
+docker inspect -f '{{json .Config.ExposedPorts}}' "$image" | grep -qF '"8080/tcp"' ||
+  fail "the image exposes 8080/tcp"
+user="$(docker inspect -f '{{.Config.User}}' "$image")"
+case "$user" in
+  "" | 0 | root | 0:* | root:*) fail "the image sets a non-root user (got '$user')" ;;
+esac
+# A pod's runAsNonRoot can verify only a numeric user; the kubelet refuses to start a named one.
+case "$user" in
+  *[!0-9:]*) fail "the image sets a numeric user (got '$user')" ;;
+esac
+ok "the image exposes 8080 and runs as user $user"
 
 ready=""
 for _ in $(seq 1 20); do
@@ -26,6 +69,16 @@ for _ in $(seq 1 20); do
   sleep 0.5
 done
 [ -n "$ready" ] || fail "/ answers within 10s"
+
+# The HEALTHCHECK must target the port nginx listens on.
+health=""
+for _ in $(seq 1 20); do
+  health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
+  [ "$health" != healthy ] || break
+  sleep 0.5
+done
+[ "$health" = healthy ] || fail "the container turns healthy within 10s (last status: $health)"
+ok "the healthcheck passes"
 
 # Fetches a path, leaving status in $status, headers in $tmp/h, body in $tmp/b.
 get() {
