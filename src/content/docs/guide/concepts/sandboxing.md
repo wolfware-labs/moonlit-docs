@@ -95,10 +95,9 @@ What the engine does control:
 - **The plugin may set a variable only if `env` covers its name.** A variable the plugin sets
   replaces a host variable of the same name. A name outside the grant refuses the whole spawn,
   with the usual denial naming `permissions.env`, so `GIT_AUTHOR_NAME` set by a plugin needs
-  `env: ["GIT_AUTHOR_NAME"]` or a pattern that covers it. The rule closes the environment route to
-  making a granted program run something else, such as `GIT_SSH_COMMAND` for `git`, `BASH_ENV` for
-  `sh`, or `NODE_OPTIONS` for `node`. It does not look at the program's arguments, which the plugin
-  chooses freely.
+  `env: ["GIT_AUTHOR_NAME"]`. Grant exact names, since a pattern such as `GIT_*` also covers
+  `GIT_SSH_COMMAND`, which makes `git` run another program. The check looks at variable names only,
+  not at the program's arguments, which the plugin chooses freely.
 - **Some variables no grant unlocks.** A plugin may never set `PATH`, `GCONV_PATH`, `LOCPATH`,
   `LD_*`, or `DYLD_*` (on Windows also `PATHEXT` and `COMSPEC`, and names compare without regard
   to case there), even when `env` is `["*"]`. A name that is empty or contains `=` or a NUL
