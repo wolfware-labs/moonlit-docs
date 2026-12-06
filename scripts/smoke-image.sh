@@ -28,15 +28,17 @@ nginx_uids() {
   docker top "$cid" -o pid,uid,comm | awk 'NR > 1 && $3 == "nginx" { print $2 }'
 }
 
+# docker top fails once the container has exited, so a failed call counts as no process yet.
 uids=""
 for _ in $(seq 1 20); do
-  uids="$(nginx_uids)"
+  uids="$(nginx_uids 2>/dev/null)" || uids=""
   [ -z "$uids" ] || break
   sleep 0.5
 done
-[ -n "$uids" ] || fail "an nginx process runs in the container"
+[ -n "$uids" ] ||
+  fail "an nginx process runs in the container (container $(docker inspect -f '{{.State.Status}}' "$cid"))"
 while read -r uid; do
-  [ "$uid" != 0 ] || fail "nginx runs as a non-root user (got uids: $(echo $uids))"
+  [ "$uid" != 0 ] || fail "nginx runs as a non-root user (got uids: ${uids//$'\n'/ })"
 done <<< "$uids"
 ok "nginx runs as a non-root user"
 
@@ -59,7 +61,7 @@ done
 # The HEALTHCHECK must target the port nginx listens on.
 health=""
 for _ in $(seq 1 20); do
-  health="$(docker inspect -f '{{.State.Health.Status}}' "$cid")"
+  health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
   [ "$health" != healthy ] || break
   sleep 0.5
 done
