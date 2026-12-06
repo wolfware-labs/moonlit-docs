@@ -151,8 +151,9 @@ warn  blocked from using 'GIT_AUTHOR_NAME' (add it to permissions.env)
 
 A refusal also fails the call, with the same text in the error, unless the plugin declared that
 permission as optional, which a plugin does for something it can work without. For an optional
-permission the step carries on and the warning stays. A
-program given by path adds a reminder that a wildcard in a grant does not match a path separator.
+permission the engine does not fail the call and the warning stays, but the plugin still gets the
+refusal as an error from the host call, so the step carries on only if the plugin handles that
+error and does not return it. A program given by path adds a reminder that a wildcard in a grant does not match a path separator.
 
 Some refusals come from the rules above and not from a missing grant, such as setting `PATH` or
 running a program outside the working directory. No `permissions` entry would allow them, so the
