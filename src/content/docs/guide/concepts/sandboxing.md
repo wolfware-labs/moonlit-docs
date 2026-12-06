@@ -99,8 +99,9 @@ What the engine does control:
   a granted program run something else, such as `GIT_SSH_COMMAND` for `git`, `BASH_ENV` for `sh`,
   or `NODE_OPTIONS` for `node`.
 - **Some variables no grant unlocks.** A plugin may never set `PATH`, `GCONV_PATH`, `LOCPATH`,
-  `LD_*`, or `DYLD_*` (on Windows also `PATHEXT` and `COMSPEC`, compared without regard to case),
-  even when `env` is `["*"]`, and a variable whose name is empty or contains `=` is refused too.
+  `LD_*`, or `DYLD_*` (on Windows also `PATHEXT` and `COMSPEC`, and names compare without regard
+  to case there), even when `env` is `["*"]`. A name that is empty or contains `=` or a NUL
+  character is refused too.
   Otherwise a grant to read `PATH`, or a broad pattern, would let a plugin choose which program
   runs.
 - **It starts inside the working directory.** With no `cwd`, the program starts in the working
@@ -112,7 +113,8 @@ What the engine does control:
 
 A tool that finds something through the environment cannot use it when the variable is missing.
 `git` over SSH, for example, reaches the SSH agent through `SSH_AUTH_SOCK`, which is not in the
-baseline. Grant it by name:
+baseline. The engine logs no warning for a host variable the grant leaves out, since nothing was
+refused: the tool runs without it and fails in its own way. Grant it by name:
 
 ```yaml
 plugins:
@@ -124,26 +126,28 @@ plugins:
 ```
 
 A grant for a shell or another interpreter (`sh`, `python`, `node`) hands over whatever that
-program can be told to do, which is close to full trust in the plugin. Keep these grants narrow. A grant is not limited to the program: the plugin itself can read every
-variable the pattern matches, and can set it on any program it is allowed to run. Grant
+program can be told to do, which is close to full trust in the plugin. Keep these grants narrow.
+A grant is not limited to the program: the plugin itself can read every variable the pattern
+matches, and can set it on any program it is allowed to run. Grant
 `SSH_AUTH_SOCK` and not `SSH_*`, and never `*` unless you trust the plugin with the whole host
 environment.
 
 ## Denied Access
 
-When a plugin reaches for a host, program, or variable it was not granted, the engine blocks the
-call and puts a warning in the run output. The warning names the blocked target and the
-`permissions` key that would allow it, so the fix is a one-line YAML edit instead of a debugging
-session:
+When a plugin reaches for a host or program it was not granted, or sets a variable on a program
+that its `env` grant does not cover, the engine blocks the call and puts a warning in the run
+output. The warning names the blocked target and the `permissions` key that would allow it, so the
+fix is a one-line YAML edit instead of a debugging session:
 
 ```
 warn  blocked from connecting to 'uploads.github.com' (add it to permissions.network)
 warn  blocked from running 'docker' (add it to permissions.exec)
-warn  blocked from using 'SSH_AUTH_SOCK' (add it to permissions.env)
+warn  blocked from using 'GIT_AUTHOR_NAME' (add it to permissions.env)
 ```
 
-A refusal also fails the call, with the same text in the error, unless the plugin marked that
-permission as optional. For an optional permission the step carries on and the warning stays. A
+A refusal also fails the call, with the same text in the error, unless the plugin declared that
+permission as optional, which a plugin does for something it can work without. For an optional
+permission the step carries on and the warning stays. A
 program given by path adds a reminder that a wildcard in a grant does not match a path separator.
 
 Some refusals come from the rules above and not from a missing grant, such as setting `PATH` or
@@ -191,8 +195,7 @@ own.
 
 `dotnet` can run the `dotnet` CLI and read and write the working directory, with no network access
 and no environment variables of its own. The `dotnet` process it starts is an ordinary process, but
-it sees only the baseline environment.
-Each plugin's blast radius is the size of its job.
+it sees only the baseline environment. Each plugin's blast radius is the size of its job.
 
 ## Why This Matters
 

@@ -23,7 +23,7 @@ across its own middlewares within a run, so `git.latest-tag` can stash a resolve
 
 ## Resolving a plugin source
 
-Each `plugins[].url` is parsed into a `PluginSource` by scheme (`crates/engine/src/plugin/resolver/mod.rs`):
+Each `plugins[].url` is parsed into a `PluginSource` by scheme (`crates/engine/src/plugin/resolver/model.rs`):
 
 ```rust
 pub enum PluginSource {
