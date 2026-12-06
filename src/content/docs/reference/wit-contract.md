@@ -193,8 +193,9 @@ and the ones the plugin's `env` grant matches, then the variables in `env`. A va
 the grant does not cover, one that no grant unlocks (`PATH` and the others the Sandboxing page
 lists), and a name that is empty or contains `=` or a NUL character refuse the whole call. The child
 starts in the working directory, or in a `cwd` inside it; a `cwd` outside it is refused (a folder
-that does not exist is an ordinary spawn error), and so is a `program` path with a `..` component.
-Each refusal logs a warning and returns one of these errors. A denied program returns
+that does not exist is an ordinary spawn error), and so is a `program` path with a `..` component
+or, on Windows, one that names a drive without a root. Each refusal logs a warning and returns one
+of these errors. A denied program returns
 `Err("program '<name>' not permitted")`. A program path with a `..` component returns
 `Err("program '<name>' not permitted: its path contains '..'")`, and on Windows a program that names
 a drive without a root, such as `C:tool.exe`, returns
