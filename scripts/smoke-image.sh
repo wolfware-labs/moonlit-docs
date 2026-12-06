@@ -19,7 +19,15 @@ ok() { echo "ok: $1"; }
 # The image's own healthcheck runs every second, start period included, so the health wait below is short.
 cid="$(docker run -d --health-interval=1s --health-start-interval=1s -p 127.0.0.1::8080 "$image")" ||
   fail "container starts"
-port="$(docker port "$cid" 8080/tcp | head -1 | sed 's/.*://')"
+# The container's state and its last log lines, for the failure messages of checks that a dead container fails.
+container_state() {
+  echo "container $(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || echo gone);" \
+    "last log lines: $(docker logs --tail 5 "$cid" 2>&1 | tr '\n' ' ')"
+}
+
+# docker port fails once the container has exited, so a failed call leaves the port empty.
+port="$(docker port "$cid" 8080/tcp 2>/dev/null | head -1 | sed 's/.*://')" || port=""
+[ -n "$port" ] || fail "the container publishes 8080 ($(container_state))"
 base="http://127.0.0.1:$port"
 
 # The UIDs of every nginx process (master and workers) in the container, one per line.
@@ -36,7 +44,7 @@ for _ in $(seq 1 20); do
   sleep 0.5
 done
 [ -n "$uids" ] ||
-  fail "an nginx process runs in the container (container $(docker inspect -f '{{.State.Status}}' "$cid"))"
+  fail "an nginx process runs in the container ($(container_state))"
 while read -r uid; do
   [ "$uid" != 0 ] || fail "nginx runs as a non-root user (got uids: ${uids//$'\n'/ })"
 done <<< "$uids"
@@ -48,6 +56,10 @@ docker inspect -f '{{json .Config.ExposedPorts}}' "$image" | grep -qF '"8080/tcp
 user="$(docker inspect -f '{{.Config.User}}' "$image")"
 case "$user" in
   "" | 0 | root | 0:* | root:*) fail "the image sets a non-root user (got '$user')" ;;
+esac
+# A pod's runAsNonRoot can verify only a numeric user; the kubelet refuses to start a named one.
+case "$user" in
+  *[!0-9:]*) fail "the image sets a numeric user (got '$user')" ;;
 esac
 ok "the image exposes 8080 and runs as user $user"
 

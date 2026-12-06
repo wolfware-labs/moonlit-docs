@@ -96,8 +96,9 @@ trailing slash to their folder.
 The image serves on port 8080 as UID 101, not as root. A deployment points its container port at 8080
 and maps whatever outside port it likes to it.
 
-Every pull request runs `ci.yml`: typecheck, a full build (which fails on a dead internal link), and
-an image build checked by `scripts/smoke-image.sh`.
+Every pull request runs `ci.yml`: an `npm audit` of the production dependencies, typecheck, a full
+build (which fails on a dead internal link), a check that every `FROM` line in the `Dockerfile` is pinned
+by digest, and an image build checked by `scripts/smoke-image.sh`.
 
 A push to `main` runs `deploy.yml`. Its first job runs
 [semantic-release](https://semantic-release.gitbook.io/), which reads the Conventional Commits since
