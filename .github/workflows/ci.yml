@@ -33,6 +33,7 @@ jobs:
         with:
           persist-credentials: false
       # Every base image is pinned by digest, so a moved tag cannot change what the build pulls.
-      - run: "! grep -nE '^FROM [^@]+$' Dockerfile"
+      # Instructions are case-insensitive and may be indented, so the match is too.
+      - run: "! grep -niE '^[[:space:]]*FROM[[:space:]]+[^@]+$' Dockerfile"
       - run: docker build -t moonlit-docs:ci .
       - run: bash scripts/smoke-image.sh moonlit-docs:ci
