@@ -118,8 +118,9 @@ no key, because no grant allows them; they always fail the call.
 
 A program a plugin runs does not inherit the host's environment. It sees a short baseline plus the
 variables `env` matches, and starts in the working directory or a folder inside it. The program
-itself runs outside the sandbox with your own access and can change folders, so treat each `exec`
-grant as trust in that program. See [Sandboxing](./sandboxing.md#programs-a-plugin-runs) for the rules.
+itself runs outside the sandbox with your own access, with arguments the plugin chooses, and can
+change folders, so treat each `exec` grant as trust in the plugin with that program. See
+[Sandboxing](./sandboxing.md#programs-a-plugin-runs) for the rules.
 
 ## Plugin Configuration
 
