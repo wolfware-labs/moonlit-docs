@@ -28,8 +28,8 @@ implements the `moonlit:plugin` world. Every plugin exports four functions:
 A plugin never reaches the network or the filesystem on its own. It imports a small set of host
 capabilities instead: structured logging, reads of the accumulated configuration, progress
 reporting, and a permission-gated subprocess API, alongside the standard `wasi:http`,
-`wasi:filesystem`, and `wasi:cli` interfaces. The engine sits in front of all of them, but a
-program the plugin starts runs natively, outside the sandbox (see below).
+`wasi:filesystem`, and `wasi:cli` interfaces. [Sandboxing](./sandboxing.md) says what the grants
+cover.
 
 ## Plugin URL Schemes
 
@@ -117,11 +117,9 @@ ungranted host or program for instance, the run output names the blocked target 
 `permissions` key that would have allowed it. A few refusals come from fixed rules instead and name
 no key, because no grant allows them; they always fail the call.
 
-A program a plugin runs does not inherit the host's environment. It sees a short baseline plus the
-variables `env` matches, and starts in the working directory or a folder inside it. The program
-itself runs outside the sandbox with your own access, with arguments the plugin chooses, and can
-change folders, so treat each `exec` grant as trust in the plugin with that program. See
-[Sandboxing](./sandboxing.md#programs-a-plugin-runs) for the rules.
+A program a plugin runs is not sandboxed the way the plugin is. [Programs a Plugin
+Runs](./sandboxing.md#programs-a-plugin-runs) has the rules for its environment and folder, and why an
+`exec` grant is trust in that program.
 
 ## Plugin Configuration
 

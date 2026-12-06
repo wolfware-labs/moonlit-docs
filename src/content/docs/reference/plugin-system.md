@@ -103,11 +103,12 @@ stored for the host, the pull is anonymous.
 
 ## Capability enforcement at the host boundary
 
-A resolved, cached component is instantiated with no ambient access at all. Every capability the component
-itself can reach is one the engine explicitly wires into that instance's `Linker`, gated by the plugin's
-`permissions` grant. Omit the block and every grant defaults to empty, or to `none` for the
-filesystem. Enforcement lives at four points, each sitting at the boundary where the corresponding
-WASI or `moonlit:plugin` import is satisfied:
+A resolved, cached component is instantiated with no ambient access at all. The engine wires each
+capability the component imports into that instance's `Linker`, gated by the plugin's `permissions`
+grant. A program the plugin starts is not covered once it runs; see
+[Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs). Omit the block and
+every grant defaults to empty, or to `none` for the filesystem. Enforcement lives at four points, each
+sitting at the boundary where the corresponding WASI or `moonlit:plugin` import is satisfied:
 
 | Grant | Enforced in | Mechanism |
 |---|---|---|

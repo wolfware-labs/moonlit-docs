@@ -43,7 +43,7 @@ The engine does the real work, in a few cooperating modules:
 
 ### WASM host
 
-Plugins are WebAssembly components targeting WASI Preview 2 and the `moonlit:plugin` component-model world. The engine hosts them with `wasmtime`, giving each plugin its own `Store` and component instance. The host implements the capabilities plugins import, namely structured logging, reads of the accumulated configuration, progress reporting, and a permission-gated subprocess API, alongside the standard `wasi:http`, `wasi:filesystem`, and `wasi:cli` interfaces. Since plugins run inside this sandbox instead of as native code, the engine sits in front of every capability the plugin itself uses. A program the plugin starts is the exception once it is running: the engine gates which programs start and what environment and folder they get, and the program then runs natively with your own access (see [Sandboxing](./sandboxing.md#programs-a-plugin-runs)). See [Plugins System](./plugins.md) for how that access is granted.
+Plugins are WebAssembly components targeting WASI Preview 2 and the `moonlit:plugin` component-model world. The engine hosts them with `wasmtime`, giving each plugin its own `Store` and component instance. The host implements the capabilities plugins import, namely structured logging, reads of the accumulated configuration, progress reporting, and a permission-gated subprocess API, alongside the standard `wasi:http`, `wasi:filesystem`, and `wasi:cli` interfaces. Plugins run inside a WebAssembly sandbox instead of as native code; [Sandboxing](./sandboxing.md) says what it covers and [Programs a Plugin Runs](./sandboxing.md#programs-a-plugin-runs) what it does not. See [Plugins System](./plugins.md) for how access is granted.
 
 ## Execution Model
 
