@@ -108,7 +108,8 @@ What the engine does control:
   runs.
 - **It starts inside the working directory.** With no `cwd`, the program starts in the working
   directory. A `cwd` that resolves to that folder or one inside it is accepted. Any other folder
-  is refused, whatever the plugin was granted. A program path with a `..` component is refused too.
+  is refused, whatever the plugin was granted. A program path with a `..` component is refused too,
+  and so is, on Windows, a program that names a drive without a root, such as `C:tool.exe`.
   A folder that does not exist fails the spawn with an ordinary error and no denial. The rule
   sets where the program starts. It does not stop the program from changing folders.
 
@@ -208,8 +209,9 @@ spawn `git` to resolve the repository from the `origin` remote. It has no filesy
 own.
 
 `dotnet` can run the `dotnet` CLI and read and write the working directory, with no network access
-and no environment variables of its own. The `dotnet` process it starts is an ordinary process, but
-it sees only the baseline environment. Grant each plugin only what its job needs, and treat each
+and no environment variables of its own. The `dotnet` process it starts is an ordinary process: it can
+reach the network with your access, as a package restore during `dotnet pack` does, and it sees only
+the baseline environment. Grant each plugin only what its job needs, and treat each
 `exec` entry as trust in that program.
 
 ## Why This Matters

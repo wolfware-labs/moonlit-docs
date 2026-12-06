@@ -196,7 +196,9 @@ starts in the working directory, or in a `cwd` inside it; a `cwd` outside it is 
 that does not exist is an ordinary spawn error), and so is a `program` path with a `..` component.
 Each refusal logs a warning and returns one of these errors. A denied program returns
 `Err("program '<name>' not permitted")`. A program path with a `..` component returns
-`Err("program '<name>' not permitted: its path contains '..'")`. Refused variables return one
+`Err("program '<name>' not permitted: its path contains '..'")`, and on Windows a program that names
+a drive without a root, such as `C:tool.exe`, returns
+`Err("program '<name>' not permitted: it names a drive without a root")`. Refused variables return one
 `Err("setting '<name>' for '<program>' is not permitted")` that lists every refused name. A refused
 folder returns `Err("running '<program>' in '<folder>' is not permitted")`. Handling the error does
 not save the call: when it returns, the engine fails it with the refusal, unless the plugin declared
