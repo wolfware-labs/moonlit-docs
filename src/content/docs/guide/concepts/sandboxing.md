@@ -163,7 +163,8 @@ running a program outside the working directory. No `permissions` entry would al
 warning does not name one, and they fail the call even for an optional permission.
 
 The engine records each distinct refusal once per call, so a plugin that retries in a loop does not
-flood the output. After 100 distinct refusals, the later ones are not listed and the call fails.
+flood the output. After 100 distinct refusals, the first one past the limit is still logged, so the log
+names what crossed it. The later ones are not listed, and the call fails.
 
 ## A Realistic Example
 
