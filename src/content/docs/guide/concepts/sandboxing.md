@@ -56,8 +56,9 @@ allowlist filter, and a request to any host not on the list is blocked before it
 `process.spawn` and `process.run` calls. A grant matches the program exactly as the plugin names
 it: `git` covers `git` and not `/usr/bin/git`, and `/usr/bin/*` covers the programs directly in
 that folder. `*` and `?` never match a path separator, so `*` does not cover a program given by
-path, and a `[!...]` class is best left out of `exec` patterns. The program itself runs outside the
-sandbox, with your own access, as [Programs a Plugin Runs](#programs-a-plugin-runs) explains.
+path. A `[!...]` class, or a range that spans `/`, can match a path separator, so leave classes out
+of `exec` patterns. The program itself runs outside the sandbox, with your own access, as
+[Programs a Plugin Runs](#programs-a-plugin-runs) explains.
 
 `env` lists glob patterns, `"GITHUB_*"` for example, matched against environment variable names.
 The engine applies the filter when it materializes the plugin's view of the accumulated
