@@ -132,7 +132,8 @@ build tasks, `npm` through scripts, and any shell or interpreter (`sh`, `python`
 design. An `exec` grant therefore gives the plugin roughly what that program can do with your
 access, which for these is close to full trust. Keep these grants narrow. A grant is not limited
 to the program: the plugin itself can read every variable the pattern
-matches, and can set it on any program it is allowed to run. Grant
+matches, and can set it on any program it is allowed to run, except the variables that can never be
+set (listed above). Grant
 `SSH_AUTH_SOCK` and not `SSH_*`, and never `*` unless you trust the plugin with the whole host
 environment.
 
