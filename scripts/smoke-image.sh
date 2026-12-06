@@ -40,8 +40,9 @@ while read -r uid; do
 done <<< "$uids"
 ok "nginx runs as a non-root user"
 
-[ "$(docker inspect -f '{{json .Config.ExposedPorts}}' "$image")" = '{"8080/tcp":{}}' ] ||
-  fail "the image exposes only 8080/tcp"
+# The nginx base image also exposes 80/tcp, and a Dockerfile cannot remove an inherited EXPOSE.
+docker inspect -f '{{json .Config.ExposedPorts}}' "$image" | grep -qF '"8080/tcp"' ||
+  fail "the image exposes 8080/tcp"
 user="$(docker inspect -f '{{.Config.User}}' "$image")"
 case "$user" in
   "" | 0 | root | 0:* | root:*) fail "the image sets a non-root user (got '$user')" ;;

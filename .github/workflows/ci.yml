@@ -29,5 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Every base image is pinned by digest, so a moved tag cannot change what the build pulls.
+      - run: "! grep -nE '^FROM [^@]+$' Dockerfile"
       - run: docker build -t moonlit-docs:ci .
       - run: bash scripts/smoke-image.sh moonlit-docs:ci
