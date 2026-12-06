@@ -55,9 +55,9 @@ allowlist filter, and a request to any host not on the list is blocked before it
 `moonlit:plugin/process`, so only programs named here can be spawned through the plugin's
 `process.spawn` and `process.run` calls. A grant matches the program exactly as the plugin names
 it: `git` covers `git` and not `/usr/bin/git`, and `/usr/bin/*` covers the programs directly in
-that folder. A wildcard never matches a path separator, so `*` does not cover a program given by
-path. The program itself runs outside the sandbox, with your own access, as
-[Programs a Plugin Runs](#programs-a-plugin-runs) explains.
+that folder. `*` and `?` never match a path separator, so `*` does not cover a program given by
+path, and a `[!...]` class is best left out of `exec` patterns. The program itself runs outside the
+sandbox, with your own access, as [Programs a Plugin Runs](#programs-a-plugin-runs) explains.
 
 `env` lists glob patterns, `"GITHUB_*"` for example, matched against environment variable names.
 The engine applies the filter when it materializes the plugin's view of the accumulated
@@ -71,7 +71,7 @@ plugin holds no filesystem handle whatever it asks for. If the `permissions` blo
 this key is missing, it defaults to `none`.
 
 The three list keys accept glob patterns, so `*.github.com` covers every GitHub subdomain. In
-all three, a wildcard stops at a path separator (`/`, and on Windows also `\`), and `**` means the
+all three, `*` and `?` stop at a path separator (`/`, and on Windows also `\`), and `**` means the
 same as `*`. This matters for `exec`, where a path has separators; host and variable names rarely
 do. Any key inside `permissions` other than these four is a configuration error, which keeps a typo
 from silently widening or narrowing a grant.
@@ -170,7 +170,7 @@ names what crossed it. The later ones are not listed, and the call fails.
 
 ## A Realistic Example
 
-A pipeline that tags a release, pushes it to GitHub, and runs `dotnet pack` needs three grants and
+A pipeline that tags a release, pushes it to GitHub, and runs `dotnet pack` needs these grants and
 nothing more:
 
 ```yaml
@@ -179,6 +179,7 @@ plugins:
     url: "oci://registry.moonlit.rs/wolfware/git:1.0.0"
     permissions:
       exec: ["git"]
+      env: ["SSH_AUTH_SOCK"]        # for an SSH remote
 
   - name: gh
     url: "oci://registry.moonlit.rs/wolfware/github:1.0.0"
@@ -196,9 +197,10 @@ plugins:
       filesystem: read-write
 ```
 
-`git` can run the `git` binary and needs no other grant. The spawned `git` process starts in the
-working directory with the baseline environment, independent of the plugin's own WASI preopen, so
-the plugin itself gets no filesystem grant. The process still runs with your access.
+`git` can run the `git` binary, and reaches your SSH agent for an SSH remote through
+`SSH_AUTH_SOCK`. The spawned `git` process starts in the working directory with the baseline
+environment plus that variable, independent of the plugin's own WASI preopen, so the plugin itself
+gets no filesystem grant. The process still runs with your access.
 
 `gh` can reach GitHub's API and upload hosts, read `GITHUB_`-prefixed environment variables, and
 spawn `git` to resolve the repository from the `origin` remote. It has no filesystem access of its
