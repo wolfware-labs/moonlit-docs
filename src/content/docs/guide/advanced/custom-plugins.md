@@ -226,7 +226,7 @@ plugins:
       exec: ["some-tool"]     # whatever your middlewares actually call out to
 ```
 
-Remember that the sandbox is deny-by-default: grant the plugin the hosts, programs, environment variables, and filesystem access its middlewares need, and nothing more. That includes the variables a program your plugin runs needs, and the ones your plugin sets on it: a program does not inherit the host's environment, and setting a variable `env` does not cover refuses the whole spawn. See [Sandboxing](../concepts/sandboxing.md#programs-a-plugin-runs).
+Remember that the sandbox is deny-by-default: grant the plugin the hosts, programs, environment variables, and filesystem access its middlewares need, and nothing more. That includes the variables a program your plugin runs needs, and the ones your plugin sets on it: a program does not inherit the host's environment, and if you set a variable whose name `env` does not cover, the engine refuses the whole spawn. See [Sandboxing](../concepts/sandboxing.md#programs-a-plugin-runs).
 
 ## Next Steps
 
