@@ -79,7 +79,7 @@ For example, if the step named `tag` runs `git.latest-tag` and the middleware re
 
 ## Middlewares and the Sandbox
 
-A middleware reaches the network, the filesystem, and other programs only through host interfaces that its plugin's `permissions` grant controls. See [Sandboxing](./sandboxing.md) for what that covers, and [Programs a Plugin Runs](./sandboxing.md#programs-a-plugin-runs) for what it does not.
+A middleware reaches the network, the filesystem, and other programs only through host interfaces that its plugin's `permissions` grant controls. A program it runs is the exception: it runs natively with your own access, and the `filesystem` and `network` grants do not apply to it. See [Sandboxing](./sandboxing.md) for what that covers, and [Programs a Plugin Runs](./sandboxing.md#programs-a-plugin-runs) for what it does not.
 
 ## Next Steps
 

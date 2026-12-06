@@ -29,7 +29,7 @@ A plugin never reaches the network or the filesystem on its own. It imports a sm
 capabilities instead: structured logging, reads of the accumulated configuration, progress
 reporting, and a permission-gated subprocess API, alongside the standard `wasi:http`,
 `wasi:filesystem`, and `wasi:cli` interfaces. [Sandboxing](./sandboxing.md) says what the grants
-cover.
+cover; a program the plugin starts keeps your own access.
 
 ## Plugin URL Schemes
 
@@ -117,9 +117,9 @@ ungranted host or program for instance, the run output names the blocked target 
 `permissions` key that would have allowed it. A few refusals come from fixed rules instead and name
 no key, because no grant allows them; they always fail the call.
 
-A program a plugin runs is not sandboxed the way the plugin is. [Programs a Plugin
-Runs](./sandboxing.md#programs-a-plugin-runs) has the rules for its environment and folder, and why an
-`exec` grant is trust in that program.
+A program a plugin runs is outside the sandbox: it runs natively, with your own access and the
+arguments the plugin chooses. [Programs a Plugin Runs](./sandboxing.md#programs-a-plugin-runs) has the
+rules for its environment and folder, and why an `exec` grant is trust in that program.
 
 ## Plugin Configuration
 

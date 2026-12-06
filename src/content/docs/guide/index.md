@@ -13,7 +13,7 @@ Moonlit ships as a single native binary, `moonlit`, that reads a YAML configurat
 2. **Stages**: logical groupings of steps in your release process, executed in the order they're declared
 3. **Steps**: individual actions, each invoking a **middleware** exported by a plugin, that can read the outputs of earlier steps through a small expression language
 
-Because plugins are WebAssembly components rather than native code, they run the same way on every platform inside a WASM sandbox, with only the access each plugin's optional `permissions` block grants. [Sandboxing](./concepts/sandboxing.md) says what that covers, and [Programs a Plugin Runs](./concepts/sandboxing.md#programs-a-plugin-runs) says what it does not.
+Because plugins are WebAssembly components rather than native code, they run the same way on every platform inside a WASM sandbox, with only the access each plugin's optional `permissions` block grants. A program a plugin runs is the exception: it runs natively with your own access. [Sandboxing](./concepts/sandboxing.md) says what that covers, and [Programs a Plugin Runs](./concepts/sandboxing.md#programs-a-plugin-runs) says what it does not.
 
 ## Who it's for
 
