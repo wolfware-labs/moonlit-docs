@@ -53,34 +53,105 @@ allowlist filter, and a request to any host not on the list is blocked before it
 
 `exec` lists allowed program names. The check lives in the engine's implementation of
 `moonlit:plugin/process`, so only programs named here can be spawned through the plugin's
-`process.spawn` and `process.run` calls.
+`process.spawn` and `process.run` calls. A grant matches the program exactly as the plugin names
+it: `git` covers `git` and not `/usr/bin/git`, and `/usr/bin/*` covers the programs directly in
+that folder. A wildcard never matches a path separator, so `*` does not cover a program given by
+path. The program itself runs outside the sandbox, with your own access, as
+[Programs a Plugin Runs](#programs-a-plugin-runs) explains.
 
 `env` lists glob patterns, `"GITHUB_*"` for example, matched against environment variable names.
 The engine applies the filter when it materializes the plugin's view of the accumulated
-configuration and environment, so variables that do not match are invisible to the plugin.
+configuration and environment, so variables that do not match are invisible to the plugin. The
+same patterns decide which host variables a program the plugin runs can see, and which variables
+the plugin may set on it. [Programs a Plugin Runs](#programs-a-plugin-runs) has the details.
 
 `filesystem` takes `none`, `read-only`, or `read-write` (`readonly` and `readwrite` also work) and
 controls the WASI preopen of the working directory. With `none`, no directory is preopened, so the
 plugin holds no filesystem handle whatever it asks for. If the `permissions` block is present but
 this key is missing, it defaults to `none`.
 
-The three list keys accept glob patterns, so `*.github.com` covers every GitHub subdomain. Any key
-inside `permissions` other than these four is a configuration error, which keeps a typo from
-silently widening or narrowing a grant.
+The three list keys accept glob patterns, so `*.github.com` covers every GitHub subdomain. In
+`exec`, a wildcard stops at a path separator, and `**` means the same as `*`. Any key inside
+`permissions` other than these four is a configuration error, which keeps a typo from silently
+widening or narrowing a grant.
+
+## Programs a Plugin Runs
+
+A program started through `process.spawn` or `process.run` is a native operating-system process,
+and the WebAssembly sandbox ends where it starts. It runs with your own access: the plugin's
+`filesystem` and `network` permissions do not apply to it, so a program the plugin may run can read
+and write any file you can and open any connection you can. The engine only decides what environment
+it gets and which folder it starts in. A program can change folders itself, so the working
+directory is a starting point and not a containment boundary. Grant `exec` only to programs you
+trust with that access.
+
+What the engine does control:
+
+- **Its environment starts empty.** The host's variables are not inherited. The child gets a fixed
+  baseline copied from the host: on Linux and macOS `PATH`, `HOME`, `TMPDIR`, `LANG`, `TZ`, `USER`,
+  `LOGNAME`, and every `LC_*` variable; on Windows the system variables a program needs to start,
+  such as `PATH`, `PATHEXT`, `COMSPEC`, `SYSTEMROOT`, `TEMP`, `USERPROFILE`, and `APPDATA`. On top
+  of that it gets every host variable that matches `permissions.env`.
+- **The plugin may set a variable only if `env` covers its name.** A variable the plugin sets
+  replaces a host variable of the same name. A name outside the grant refuses the whole spawn,
+  with the usual denial naming `permissions.env`, so `GIT_AUTHOR_NAME` set by a plugin needs
+  `env: ["GIT_AUTHOR_NAME"]` or a pattern that covers it. The rule closes the variables that make
+  a granted program run something else, such as `GIT_SSH_COMMAND` for `git`, `BASH_ENV` for `sh`,
+  or `NODE_OPTIONS` for `node`.
+- **Some variables no grant unlocks.** A plugin may never set `PATH`, `GCONV_PATH`, `LOCPATH`,
+  `LD_*`, or `DYLD_*` (on Windows also `PATHEXT` and `COMSPEC`, compared without regard to case),
+  even when `env` is `["*"]`, and a variable whose name is empty or contains `=` is refused too.
+  Otherwise a grant to read `PATH`, or a broad pattern, would let a plugin choose which program
+  runs.
+- **It starts inside the working directory.** With no `cwd`, the program starts in the working
+  directory. A `cwd` that resolves to that folder or one inside it is accepted. Any other folder
+  is refused, whatever the plugin was granted. A program path that contains `..` is refused too.
+  The rule sets where the program starts. It does not stop the program from changing folders.
+
+### Granting a variable a tool needs
+
+A tool that finds something through the environment cannot use it when the variable is missing.
+`git` over SSH, for example, reaches the SSH agent through `SSH_AUTH_SOCK`, which is not in the
+baseline. Grant it by name:
+
+```yaml
+plugins:
+  - name: git
+    url: "oci://registry.moonlit.rs/wolfware/git:1.0.0"
+    permissions:
+      exec: ["git"]
+      env: ["SSH_AUTH_SOCK"]
+```
+
+A grant for a shell or another interpreter (`sh`, `python`, `node`) hands over whatever that
+program can be told to do, which is close to full trust in the plugin. Keep these grants narrow. A grant is not limited to the program: the plugin itself can read every
+variable the pattern matches, and can set it on any program it is allowed to run. Grant
+`SSH_AUTH_SOCK` and not `SSH_*`, and never `*` unless you trust the plugin with the whole host
+environment.
 
 ## Denied Access
 
-When a plugin reaches for a host or program it was not granted, the engine blocks the call and puts
-a warning in the run output. The warning names the blocked target and the `permissions` key that
-would allow it, so the fix is a one-line YAML edit instead of a debugging session:
+When a plugin reaches for a host, program, or variable it was not granted, the engine blocks the
+call and puts a warning in the run output. The warning names the blocked target and the
+`permissions` key that would allow it, so the fix is a one-line YAML edit instead of a debugging
+session:
 
 ```
-warn  blocked from connecting to 'uploads.github.com': add it to the plugin's permissions.network
-warn  blocked from running 'docker': add it to permissions.exec
+warn  blocked from connecting to 'uploads.github.com' (add it to permissions.network)
+warn  blocked from running 'docker' (add it to permissions.exec)
+warn  blocked from using 'SSH_AUTH_SOCK' (add it to permissions.env)
 ```
 
-A denied capability does not automatically fail the step. Whether it becomes a step failure depends
-on how the plugin handles the error it gets back from the host call.
+A refusal also fails the call, with the same text in the error, unless the plugin marked that
+permission as optional. For an optional permission the step carries on and the warning stays. A
+program given by path adds a reminder that a wildcard in a grant does not match a path separator.
+
+Some refusals come from the rules above and not from a missing grant, such as setting `PATH` or
+running a program outside the working directory. No `permissions` entry would allow them, so the
+warning does not name one, and they fail the call even for an optional permission.
+
+The engine records each distinct refusal once per call, so a plugin that retries in a loop does not
+flood the output. After 100 distinct refusals, the later ones are not listed and the call fails.
 
 ## A Realistic Example
 
@@ -110,22 +181,24 @@ plugins:
       filesystem: read-write
 ```
 
-`git` can shell out to the `git` binary and needs nothing else. The spawned `git` process works on
-the working directory as a normal OS process, independent of the plugin's own WASI preopen, so the
-plugin itself gets no filesystem grant.
+`git` can shell out to the `git` binary and needs nothing else. The spawned `git` process runs in
+the working directory with the baseline environment, independent of the plugin's own WASI preopen,
+so the plugin itself gets no filesystem grant.
 
 `gh` can reach GitHub's API and upload hosts, read `GITHUB_`-prefixed environment variables, and
 spawn `git` to resolve the repository from the `origin` remote. It has no filesystem access of its
 own.
 
 `dotnet` can run the `dotnet` CLI and read and write the working directory, with no network access
-and no environment variables. Each plugin's blast radius is the size of its job.
+and no environment variables of its own. The `dotnet` process it starts is an ordinary process, but
+it sees only the baseline environment.
+Each plugin's blast radius is the size of its job.
 
 ## Why This Matters
 
 Enforcement happens at the engine boundary, not inside plugin code, so it does not depend on a
 plugin author remembering to check permissions before making a call. A plugin has no path to an
-ungranted host, program, variable, or directory in the first place. That also makes review cheap:
+ungranted host, program, or variable in the first place. That also makes review cheap:
 reading a pipeline's `permissions` blocks tells you what every plugin in it can touch, without
 reading the plugin's source or taking its documentation on faith.
 

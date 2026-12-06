@@ -70,8 +70,8 @@ plugins:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `network` | list of glob patterns | `[]` | Hosts the plugin may reach over HTTP, matched against the request's host (for example `api.github.com` or `*.github.com`). |
-| `exec` | list of glob patterns | `[]` | Programs the plugin may spawn, matched against the program name as the plugin invokes it. |
-| `env` | list of glob patterns | `[]` | Environment variable names visible to the plugin. |
+| `exec` | list of glob patterns | `[]` | Programs the plugin may spawn, matched against the program name as the plugin invokes it. A wildcard does not match a path separator: `git` does not cover `/usr/bin/git`, and `/usr/bin/*` covers the programs in that folder. |
+| `env` | list of glob patterns | `[]` | Environment variable names visible to the plugin. The same names are the host variables a program the plugin runs inherits, beyond a fixed baseline, and the only variables the plugin may set on it. Some variables, `PATH` and the loader variables among them, can never be set, whatever the grant. See [Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs). |
 | `filesystem` | `none`, `read-only`, or `read-write` | `none` | Access to the working directory. `readonly` and `readwrite` are accepted spellings, and the value is matched case-insensitively. Anything else fails with `Invalid filesystem access: <value>. Expected one of: none, read-only, read-write.` |
 
 The three list keys also accept a single string in place of a list. A `permissions` block that is not a mapping, or that contains a key other than these four, is a configuration error.

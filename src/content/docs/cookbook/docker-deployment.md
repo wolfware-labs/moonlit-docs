@@ -33,7 +33,7 @@ plugins:
     url: "oci://registry.moonlit.rs/wolfware/docker:1.0.0"
     permissions:
       exec: ["docker"]
-      env: ["MOONLIT_DOCKER_BUILDX_BUILDER"]
+      env: ["MOONLIT_DOCKER_BUILDX_BUILDER", "APP_VERSION", "DOCKER_HOST"]
 
 stages:
   analyze:
@@ -92,7 +92,7 @@ stages:
 
 ### Plugins
 
-Three plugins: **Git** (repository context and version boundary), **Semantic Release** (conventional-commit parsing and version calculation), and **Docker** (login, buildx setup, build/push, deploy). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all, since it works entirely from the commit data it is given. Docker needs `exec: ["docker"]`, since every one of its middlewares shells out to the `docker` CLI, plus `env: ["MOONLIT_DOCKER_BUILDX_BUILDER"]`, since `build-and-push` falls back to that environment variable when no `builder` config or prior `setup-buildx` state is available. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
+Three plugins: **Git** (repository context and version boundary), **Semantic Release** (conventional-commit parsing and version calculation), and **Docker** (login, buildx setup, build/push, deploy). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all, since it works entirely from the commit data it is given. Docker needs `exec: ["docker"]`, since every one of its middlewares shells out to the `docker` CLI, plus `env: ["MOONLIT_DOCKER_BUILDX_BUILDER", "APP_VERSION", "DOCKER_HOST"]`: `build-and-push` falls back to the first variable when no `builder` config or prior `setup-buildx` state is available, and `deploy` sets the other two on the `docker compose` process, which a plugin may do only for a name `env` covers. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
 
 ### Analyze stage
 
@@ -106,7 +106,7 @@ Three plugins: **Git** (repository context and version boundary), **Semantic Rel
 
 ### Deploy stage
 
-`docker.deploy` runs `docker compose -f <composeFile> up -d --pull always` against the remote host, with `DOCKER_HOST` set to `host` (e.g. `ssh://user@host`) for the duration of the call. The step only runs on `main`, guarded by `condition`. Both `host` and `composeFile` are required, and a blank value fails the step. `environment` entries, `APP_VERSION` here, are set on the `docker compose` child process so the compose file can reference them, and `pull` defaults to `true`. There is deliberately no `service` config: setting one fails with `"Swarm deploys are not supported yet."`, because the MVP supports only the compose path. `deploy` produces no outputs.
+`docker.deploy` runs `docker compose -f <composeFile> up -d --pull always` against the remote host, with `DOCKER_HOST` set to `host` (e.g. `ssh://user@host`) for the duration of the call. Because the plugin sets `DOCKER_HOST`, the `env` grant has to cover it. If you reach the host with an SSH agent, add `SSH_AUTH_SOCK` to the `env` list too, since the `ssh` that `docker` starts does not inherit it otherwise. The step only runs on `main`, guarded by `condition`. Both `host` and `composeFile` are required, and a blank value fails the step. `environment` entries, `APP_VERSION` here, are set on the `docker compose` child process so the compose file can reference them, which is why each key needs an `env` grant. `DOCKER_HOST` is not accepted as an `environment` key: set `host` instead. `pull` defaults to `true`. There is deliberately no `service` config: setting one fails with `"Swarm deploys are not supported yet."`, because the MVP supports only the compose path. `deploy` produces no outputs.
 
 ## Run it
 

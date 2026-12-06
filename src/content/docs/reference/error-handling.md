@@ -94,9 +94,9 @@ Durations are integer milliseconds. This makes `--output json` suitable for CI s
 
 ### Denied Capability at Run Time
 
-**Symptom**: A step logs a warning such as `blocked from connecting to 'uploads.github.com': add it to the plugin's permissions.network` or `blocked from running 'docker': add it to permissions.exec`, and the step then fails or misbehaves.
+**Symptom**: A step logs a warning such as `blocked from connecting to 'uploads.github.com'`, `blocked from running 'docker'`, or `blocked from using 'SSH_AUTH_SOCK'`, each followed by the `permissions` key to add, and the step then fails, unless the plugin marked that permission optional.
 
-**Fix**: Grant the capability in the plugin's `permissions:` block. The warning names the exact host or program and the key that allows it. See [Sandboxing](../guide/concepts/sandboxing.md).
+**Fix**: Grant the capability in the plugin's `permissions:` block. The warning names the exact host, program, or variable and the key that allows it. A program given by path, such as `/usr/bin/git`, is not covered by `git`: grant the path, or a pattern for its folder like `/usr/bin/*`. Some refusals name no key, because no grant allows them: setting a loader variable such as `PATH`, `LD_*`, or `DYLD_*` for a program, setting a name that is not a valid variable name, starting a program outside the working directory, and a program path that contains `..`. See [Sandboxing](../guide/concepts/sandboxing.md).
 
 ### Plugin Failed to Load
 

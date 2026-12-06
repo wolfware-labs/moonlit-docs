@@ -113,7 +113,12 @@ plugins:
 If the block is present but `filesystem` is missing, it defaults to `none`. A key the block does not
 recognize is a configuration error. When a plugin tries to use something it was not granted, an
 ungranted host or program for instance, the run output names the blocked target and the
-`permissions` key that would have allowed it.
+`permissions` key that would have allowed it. A few refusals come from fixed rules instead and name
+no key, because no grant allows them; they always fail the call.
+
+A program a plugin runs does not inherit the host's environment. It sees a short baseline plus the
+variables `env` matches, and starts in the working directory. See
+[Sandboxing](./sandboxing.md#programs-a-plugin-runs) for the rules.
 
 ## Plugin Configuration
 
