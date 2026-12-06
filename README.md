@@ -93,6 +93,9 @@ hook in `astro.config.mjs` copies it into the output, where archived versions fe
 `/plugins/*` pages to the registry, `/sitemap.xml` to `/sitemap-index.xml`, and URLs without a
 trailing slash to their folder.
 
+The image serves on port 8080 as UID 101, not as root. A deployment points its container port at 8080
+and maps whatever outside port it likes to it.
+
 Every pull request runs `ci.yml`: typecheck, a full build (which fails on a dead internal link), and
 an image build checked by `scripts/smoke-image.sh`.
 
