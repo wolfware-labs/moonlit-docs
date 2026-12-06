@@ -95,9 +95,10 @@ What the engine does control:
 - **The plugin may set a variable only if `env` covers its name.** A variable the plugin sets
   replaces a host variable of the same name. A name outside the grant refuses the whole spawn,
   with the usual denial naming `permissions.env`, so `GIT_AUTHOR_NAME` set by a plugin needs
-  `env: ["GIT_AUTHOR_NAME"]` or a pattern that covers it. The rule closes the variables that make
-  a granted program run something else, such as `GIT_SSH_COMMAND` for `git`, `BASH_ENV` for `sh`,
-  or `NODE_OPTIONS` for `node`.
+  `env: ["GIT_AUTHOR_NAME"]` or a pattern that covers it. The rule closes the environment route to
+  making a granted program run something else, such as `GIT_SSH_COMMAND` for `git`, `BASH_ENV` for
+  `sh`, or `NODE_OPTIONS` for `node`. It does not look at the program's arguments, which the plugin
+  chooses freely.
 - **Some variables no grant unlocks.** A plugin may never set `PATH`, `GCONV_PATH`, `LOCPATH`,
   `LD_*`, or `DYLD_*` (on Windows also `PATHEXT` and `COMSPEC`, and names compare without regard
   to case there), even when `env` is `["*"]`. A name that is empty or contains `=` or a NUL
@@ -107,7 +108,8 @@ What the engine does control:
 - **It starts inside the working directory.** With no `cwd`, the program starts in the working
   directory. A `cwd` that resolves to that folder or one inside it is accepted. Any other folder
   is refused, whatever the plugin was granted. A program path that contains `..` is refused too.
-  The rule sets where the program starts. It does not stop the program from changing folders.
+  A folder that does not exist fails the spawn with an ordinary error and no denial. The rule
+  sets where the program starts. It does not stop the program from changing folders.
 
 ### Granting a variable a tool needs
 
@@ -125,9 +127,12 @@ plugins:
       env: ["SSH_AUTH_SOCK"]
 ```
 
-A grant for a shell or another interpreter (`sh`, `python`, `node`) hands over whatever that
-program can be told to do, which is close to full trust in the plugin. Keep these grants narrow.
-A grant is not limited to the program: the plugin itself can read every variable the pattern
+The engine does not check a program's arguments, and many programs run other commands when told
+to: `git` through `-c` options, aliases, and hooks, `docker` through `run -v`, `dotnet` through
+build tasks, `npm` through scripts, and any shell or interpreter (`sh`, `python`, `node`) by
+design. An `exec` grant therefore gives the plugin roughly what that program can do with your
+access, which for these is close to full trust. Keep these grants narrow. A grant is not limited
+to the program: the plugin itself can read every variable the pattern
 matches, and can set it on any program it is allowed to run. Grant
 `SSH_AUTH_SOCK` and not `SSH_*`, and never `*` unless you trust the plugin with the whole host
 environment.
@@ -185,9 +190,9 @@ plugins:
       filesystem: read-write
 ```
 
-`git` can shell out to the `git` binary and needs nothing else. The spawned `git` process runs in
-the working directory with the baseline environment, independent of the plugin's own WASI preopen,
-so the plugin itself gets no filesystem grant.
+`git` can run the `git` binary and needs no other grant. The spawned `git` process starts in the
+working directory with the baseline environment, independent of the plugin's own WASI preopen, so
+the plugin itself gets no filesystem grant. The process still runs with your access.
 
 `gh` can reach GitHub's API and upload hosts, read `GITHUB_`-prefixed environment variables, and
 spawn `git` to resolve the repository from the `origin` remote. It has no filesystem access of its
@@ -195,15 +200,18 @@ own.
 
 `dotnet` can run the `dotnet` CLI and read and write the working directory, with no network access
 and no environment variables of its own. The `dotnet` process it starts is an ordinary process, but
-it sees only the baseline environment. Each plugin's blast radius is the size of its job.
+it sees only the baseline environment. Grant each plugin only what its job needs, and treat each
+`exec` entry as trust in that program.
 
 ## Why This Matters
 
 Enforcement happens at the engine boundary, not inside plugin code, so it does not depend on a
-plugin author remembering to check permissions before making a call. A plugin has no path to an
-ungranted host, program, or variable in the first place. That also makes review cheap:
-reading a pipeline's `permissions` blocks tells you what every plugin in it can touch, without
-reading the plugin's source or taking its documentation on faith.
+plugin author remembering to check permissions before making a call. The plugin's own
+WebAssembly code has no path to an ungranted host, program, or variable in the first place. Each
+`exec` entry extends that reach to what the program can do with your access, so review is still
+cheap: reading a pipeline's `permissions` blocks tells you which hosts, variables, and programs a
+plugin gets, and which programs deserve your trust, without reading the plugin's source or taking
+its documentation on faith.
 
 ## Next Steps
 
