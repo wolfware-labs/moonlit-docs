@@ -79,7 +79,9 @@ For example, if the step named `tag` runs `git.latest-tag` and the middleware re
 
 ## Middlewares and the Sandbox
 
-A middleware never talks to the network, the filesystem, or a subprocess directly. Everything goes through host-mediated interfaces, `wasi:http`, `wasi:filesystem`, and `moonlit:plugin/process`, which the engine gates per plugin. What a middleware can reach at run time comes from its plugin's `permissions` grant, not from anything the middleware itself asks for. See [Sandboxing](./sandboxing.md) for the full capability model.
+A middleware never talks to the network or the filesystem directly. Both go through host-mediated interfaces, `wasi:http` and `wasi:filesystem`, which the engine gates per plugin. What a middleware can reach through them comes from its plugin's `permissions` grant, not from anything the middleware itself asks for.
+
+Running a program goes through `moonlit:plugin/process`. The engine gates which programs start and what environment and folder they get, but the program then runs natively with your own access, and the plugin's `filesystem` and `network` grants do not apply to it. See [Sandboxing](./sandboxing.md) for the full capability model and [Programs a Plugin Runs](./sandboxing.md#programs-a-plugin-runs) for the process rules.
 
 ## Next Steps
 
