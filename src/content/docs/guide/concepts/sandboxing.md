@@ -71,9 +71,9 @@ plugin holds no filesystem handle whatever it asks for. If the `permissions` blo
 this key is missing, it defaults to `none`.
 
 The three list keys accept glob patterns, so `*.github.com` covers every GitHub subdomain. In
-`exec`, a wildcard stops at a path separator, and `**` means the same as `*`. Any key inside
-`permissions` other than these four is a configuration error, which keeps a typo from silently
-widening or narrowing a grant.
+all three, a wildcard stops at a `/`, and `**` means the same as `*`. This matters for `exec`, where a
+path has separators; host and variable names rarely do. Any key inside `permissions` other than these
+four is a configuration error, which keeps a typo from silently widening or narrowing a grant.
 
 ## Programs a Plugin Runs
 
