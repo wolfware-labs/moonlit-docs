@@ -11,7 +11,8 @@ updates:
       default-days: 14
     open-pull-requests-limit: 5
     commit-message:
-      prefix: build
+      prefix: fix
+      prefix-development: build
       include: scope
     groups:
       npm-minor-and-patch:
