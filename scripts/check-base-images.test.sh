@@ -27,7 +27,7 @@ run_case() {
   local name="$1" expected="$2" diagnostic="${4-}"
   local file="$tmp/$name" output actual=0
   if [[ $# -ge 3 ]]; then
-    printf '%s\n' "$3" > "$file"
+    printf '%s%s' "$3" "${ending-$'\n'}" > "$file"
   fi
 
   output="$(bash "$check" "$file" 2>&1)" || actual=$?
@@ -106,8 +106,12 @@ reject_frontend 'leading JSON after BOM' $'\xef\xbb\xbf  {}' 1
 reject_frontend 'leading JSON after shebang' $'#!/bin/example\n  {}' 2
 reject_frontend 'JSON after BOM, shebang and whitespace' $'\xef\xbb\xbf#!/bin/example\r\n \r\n\t{}' 3
 
+ending='' reject_frontend 'escaped JSON key without final newline' '{"synt\u0061x":"example"}' 1
+ending='' reject_frontend 'third line without final newline' $'#!/bin/example\n\n{}' 3
+
 response='' run_case 'empty output' 2 'FROM scratch'
 response='{' run_case 'invalid JSON' 2 'FROM scratch'
+response='{"targets":[]}' run_case 'empty targets' 2 'FROM scratch'
 response='{"targets":[{}]}' run_case 'missing base' 2 'FROM scratch'
 docker_exit=1 run_case 'Docker failure with output' 2 'FROM scratch'
 response="$response$response" run_case 'multiple responses' 2 'FROM scratch'

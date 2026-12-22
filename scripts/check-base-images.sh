@@ -20,12 +20,14 @@ frontend_line() {
   fi
 
   jq -Rn '
-    first(inputs
+    first(foreach inputs as $text (0; . + 1;
+      . as $line
+      | $text
       | ltrimstr("\ufeff")
-      | select(input_line_number != 1 or (startswith("#!") | not))
+      | select($line != 1 or (startswith("#!") | not))
       | select(test("\\S"))
-      | if test("^\\s*\\{") then input_line_number else 0 end
-    ) // 0
+      | if test("^\\s*\\{") then $line else 0 end
+    )) // 0
   ' < "$dockerfile"
 }
 
