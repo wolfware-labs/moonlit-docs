@@ -1,22 +1,63 @@
 #!/usr/bin/env bash
-# Reports base images without a full SHA-256 digest.
+# Checks the base of each stage Docker finds without running the build.
+# Reject syntax directives first because BuildKit can pull an external frontend.
 # Usage: scripts/check-base-images.sh <Dockerfile>
 set -euo pipefail
 
-dockerfile="${1:?usage: check-base-images.sh <Dockerfile>}"
-if [[ -d "$dockerfile" ]] || ! invalid="$(LC_ALL=C awk -F '[[:space:]]+' '
-  {
-    line = $0
-    sub(/^[[:space:]]+/, "")
-  }
-  tolower($1) == "from" {
-    image = $2 ~ /^--platform=.+$/ ? $3 : $2
-    if (split(image, pin, /@sha256:/) != 2 || pin[1] !~ /^[^@-][^@]*$/ ||
-        length(pin[2]) != 64 || pin[2] !~ /^[[:xdigit:]]+$/)
-      print NR ":" line
-  }
-' < "$dockerfile")"; then
+dockerfile="${1-}"
+if [[ ! -f "$dockerfile" || ! -r "$dockerfile" ]]; then
   echo "FAIL: could not read $dockerfile"
+  exit 2
+fi
+
+frontend_line() {
+  local match
+  if match="$(LC_ALL=C grep -anioE -m 1 'syntax[[:space:]]*(=|")' < "$dockerfile")"; then
+    printf '%s\n' "${match%%:*}"
+    return
+  elif [[ $? -ne 1 ]]; then
+    return 2
+  fi
+
+  jq -Rn '
+    first(inputs
+      | ltrimstr("\ufeff")
+      | select(input_line_number != 1 or (startswith("#!") | not))
+      | select(test("\\S"))
+      | if test("^\\s*\\{") then input_line_number else 0 end
+    ) // 0
+  ' < "$dockerfile"
+}
+
+if ! line="$(frontend_line)"; then
+  echo "FAIL: could not read $dockerfile"
+  exit 2
+elif [[ "$line" != 0 ]]; then
+  echo "FAIL: external Dockerfile syntax on line $line"
+  exit 2
+fi
+
+if ! invalid="$(
+  docker buildx build -q --call=targets,format=json - < "$dockerfile" |
+    jq -ers '
+      def text: type == "string" and length > 0;
+      def pinned: test("\\A[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[0-9a-fA-F]{64}\\z");
+
+      if length != 1 or (.[0].targets | type != "array" or length == 0)
+      then error("expected a nonempty list of Dockerfile stages") end
+      | reduce .[0].targets[] as $stage ({seen: {}, invalid: []};
+          if ($stage.base | text | not) or ($stage | has("name") and (.name | text | not))
+          then error("invalid Dockerfile stage") end
+          | if $stage.base == "scratch" or .seen[$stage.base | ascii_downcase] or ($stage.base | pinned)
+            then .
+            else .invalid += ["\($stage.location.ranges[0].start.line // "?"):\($stage.base)"]
+            end
+          | if $stage.name then .seen[$stage.name | ascii_downcase] = true end
+        )
+      | .invalid | join("\n")
+    '
+)"; then
+  echo "FAIL: could not read Docker stages in $dockerfile"
   exit 2
 fi
 
@@ -25,4 +66,4 @@ if [[ -n "$invalid" ]]; then
   echo "FAIL: base image without a digest in $dockerfile"
   exit 1
 fi
-echo "ok: all base images have a digest"
+echo "ok: all external base images have a digest"
