@@ -1,6 +1,6 @@
 version: 2
 
-# npm and actions versions younger than 14 days wait. Base images have no cooldown (below).
+# npm and GitHub Actions version updates wait 14 days. Docker keeps the default cooldown.
 updates:
   # Production and dev dependencies. CI audits the production tree on every pull request.
   - package-ecosystem: npm
@@ -37,8 +37,8 @@ updates:
   # Both FROM lines are pinned by full version tag and digest, so Dependabot moves the tag and
   # the digest together. The prefix is fix because the served image is what ships: a base-image
   # bump must release (release.config.mjs) and reach the cluster.
-  # No cooldown: Dependabot raises no security updates for base images, so a cooldown would hold
-  # back every base-image security fix for 14 days.
+  # Keep the default 3-day cooldown. Dependabot opens no security updates for base images,
+  # so a 14-day cooldown would delay every base image security fix.
   - package-ecosystem: docker
     directory: /
     schedule:
