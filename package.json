@@ -25,5 +25,11 @@
     "@types/node": "^24.0.13",
     "semantic-release": "25.0.9",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    }
   }
 }
