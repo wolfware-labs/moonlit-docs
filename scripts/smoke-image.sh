@@ -15,6 +15,8 @@ trap cleanup EXIT
 
 fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "ok: $1"; }
+# Docker reads 00 and +0 as root too, so only a plain decimal without a leading zero counts as non-root.
+nonroot_uid='[1-9][0-9]*'
 
 # The image's own healthcheck runs every second, start period included, so the health wait below is short.
 cid="$(docker run -d --health-interval=1s --health-start-interval=1s -p 127.0.0.1::8080 "$image")" ||
@@ -46,7 +48,7 @@ done
 [ -n "$uids" ] ||
   fail "an nginx process runs in the container ($(container_state))"
 while read -r uid; do
-  [ "$uid" != 0 ] || fail "nginx runs as a non-root user (got uids: ${uids//$'\n'/ })"
+  [[ "$uid" =~ ^$nonroot_uid$ ]] || fail "nginx runs as a non-root user (got uids: ${uids//$'\n'/ })"
 done <<< "$uids"
 ok "nginx runs as a non-root user"
 
@@ -54,13 +56,8 @@ ok "nginx runs as a non-root user"
 docker inspect -f '{{json .Config.ExposedPorts}}' "$image" | grep -qF '"8080/tcp"' ||
   fail "the image exposes 8080/tcp"
 user="$(docker inspect -f '{{.Config.User}}' "$image")"
-case "$user" in
-  "" | 0 | root | 0:* | root:*) fail "the image sets a non-root user (got '$user')" ;;
-esac
 # A pod's runAsNonRoot can verify only a numeric user; the kubelet refuses to start a named one.
-case "$user" in
-  *[!0-9:]*) fail "the image sets a numeric user (got '$user')" ;;
-esac
+[[ "$user" =~ ^$nonroot_uid(:[0-9]+)?$ ]] || fail "the image sets a numeric non-root user (got '$user')"
 ok "the image exposes 8080 and runs as user $user"
 
 ready=""
