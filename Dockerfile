@@ -15,10 +15,11 @@ FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f666
 
 # nginx runs as UID 101, so it needs no `user` line, and its pid file goes where that user can write.
 RUN apk upgrade --no-cache && \
-    sed -i '/^user /d' /etc/nginx/nginx.conf && \
-    ! grep -q '^user ' /etc/nginx/nginx.conf && \
+    sed -i '/^[[:space:]]*user[[:space:]]/d' /etc/nginx/nginx.conf && \
+    ! grep -q '^[[:space:]]*user[[:space:]]' /etc/nginx/nginx.conf && \
     sed -i 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf && \
-    grep -qx 'pid /tmp/nginx.pid;' /etc/nginx/nginx.conf
+    grep -qx 'pid /tmp/nginx.pid;' /etc/nginx/nginx.conf && \
+    [ "$(grep -c '^[[:space:]]*pid[[:space:]]' /etc/nginx/nginx.conf)" -eq 1 ]
 
 COPY --from=build /app/dist /app
 COPY nginx.conf /etc/nginx/conf.d/default.conf
