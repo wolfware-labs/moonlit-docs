@@ -140,12 +140,18 @@ Four plugins: **Git** (repository context, tagging, pushing), **Semantic Release
 
 ## Run it
 
+Moonlit fills `$(NPM_TOKEN)` and `$(GITHUB_TOKEN)` from the `MOONLIT_` host variables:
+
 ```bash
-export NPM_TOKEN=your_npm_token
-export GITHUB_TOKEN=your_github_token
+export MOONLIT_NPM_TOKEN=your_npm_token
+export MOONLIT_GITHUB_TOKEN=your_github_token
 
 moonlit run
 ```
+
+:::caution[Use the `MOONLIT_` names]
+A plain `export NPM_TOKEN=...` does not fill `$(NPM_TOKEN)`. A `.env` file next to `release.yml` takes the plain names, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)). `npm pack` also packs that folder, so keep `.env` in `.gitignore` (or in `.npmignore`, if you have one) and check with `npm pack --dry-run`.
+:::
 
 - [NodeJs Plugin](https://registry.moonlit.rs)
 - [Git Plugin](https://registry.moonlit.rs)
