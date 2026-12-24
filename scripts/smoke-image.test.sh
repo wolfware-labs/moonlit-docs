@@ -14,7 +14,7 @@ docker() {
   case "$1" in
     run) echo 0123456789ab ;;
     port)
-      if [ -n "${CASE_PORTS:-}" ]; then cat "$CASE_PORTS"; else echo 127.0.0.1:8080; fi ;;
+      if [ -n "${CASE_PORTS:-}" ]; then cat "$CASE_PORTS"; else echo 127.0.0.1:49152; fi ;;
     top)
       echo 'PID UID COMMAND'
       local pid=1 uid
@@ -30,8 +30,8 @@ docker() {
   esac
 }
 # curl fails unless CASE_PAGE is set, so an accepted user ends at once with "FAIL: / answers within 10s",
-# the first check after the ones under test. With CASE_PAGE it answers for a whole site on port 8080, every
-# page with that file as its body.
+# the first check after the ones under test. With CASE_PAGE it answers for a whole site on port 49152, every
+# page with that file as its body, and fails for any other port.
 curl() {
   [ -n "${CASE_PAGE:-}" ] || return 1
   local headers="" body="" url="" path status=200 type=text/html cache=no-cache location=""
@@ -45,7 +45,7 @@ curl() {
     esac
     shift
   done
-  [[ "$url" == http://127.0.0.1:8080/* ]] || return 1
+  [[ "$url" == http://127.0.0.1:49152/* ]] || return 1
   [ -n "$headers" ] || return 0
   path="/${url#http://*/}"
   case "$path" in
@@ -151,7 +151,25 @@ pass_case() {
 many=20000
 page 1 >"$tmp/page"
 page "$many" >"$tmp/links"
-for ((i = 0; i < many; i++)); do echo 127.0.0.1:8080; done >"$tmp/ports"
+{
+  echo 127.0.0.1:49152
+  for ((i = 1; i < many; i++)); do echo 127.0.0.1:49153; done
+} >"$tmp/ports"
+
+# A run whose check finds nothing must exit 1 and say which check failed on its last line.
+fail_case() {
+  local name="$1" page="$2" expected="$3" output actual=0
+  output="$(CASE_USER=101 CASE_UIDS=101 CASE_PAGE="$page" bash "$smoke" image 2>&1)" || actual=$?
+  if [[ "$actual" -eq 1 && "${output##*$'\n'}" == "$expected" ]]; then
+    echo "ok: $name"
+  else
+    printf 'FAIL: %s (expected exit 1, got %d, output %q)\n' "$name" "$actual" "$output"
+    failed=1
+  fi
+}
+
+page 0 >"$tmp/no-css"
+fail_case 'says when the home page has no style sheet' "$tmp/no-css" 'FAIL: / references a /_astro css file'
 
 pass_case 'passes a container that serves every page' "$tmp/page" ''
 pass_case 'takes the first of many style sheets' "$tmp/links" ''

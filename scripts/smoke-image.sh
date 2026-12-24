@@ -146,7 +146,7 @@ get /no-such-page/
 [ "$status" = 404 ] || fail "/no-such-page/ returns 404 (got $status)"
 ok "/no-such-page/ returns 404"
 
-css="$(grep -o '/_astro/[^"]*\.css' "$tmp/index.html" | sed -n 1p)"
+css="$(grep -o '/_astro/[^"]*\.css' "$tmp/index.html" | sed -n 1p)" || css=""
 [ -n "$css" ] || fail "/ references a /_astro css file"
 get "$css"
 [ "$status" = 200 ] || fail "$css returns 200 (got $status)"
