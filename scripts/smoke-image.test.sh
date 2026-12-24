@@ -9,7 +9,8 @@ failed=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# Stubs for the smoke test, which reads the case from CASE_USER and CASE_UIDS.
+# Stubs for the smoke test, which reads the case from CASE_USER, CASE_UIDS and CASE_PORTS (a file of docker
+# port lines, one published port when unset).
 docker() {
   case "$1" in
     run) echo 0123456789ab ;;
