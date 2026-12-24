@@ -14,8 +14,12 @@ between runs.
 - uses: wolfware-labs/setup-moonlit@v1
 - run: moonlit run
   env:
-    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    MOONLIT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
+
+The `MOONLIT_` prefix is what lets `release.yml` read the token as `$(GITHUB_TOKEN)`: a plain
+`GITHUB_TOKEN` in `env` does not [fill it](./concepts/configuration.md#environment-variables-and-env).
+Name each secret your pipeline reads the same way, such as `MOONLIT_NPM_TOKEN`.
 
 Works on `ubuntu-*` and `macos-*` runners, and on x86-64 `windows-*` runners. Moonlit does not
 publish an ARM Windows build, so `windows-11-arm` is not supported.
@@ -59,7 +63,7 @@ jobs:
       - uses: wolfware-labs/setup-moonlit@v1
       - run: moonlit run
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MOONLIT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
 `fetch-depth: 0` matters: pipelines that read commit history to decide a version need the full history, and a shallow clone silently gives them the wrong answer.

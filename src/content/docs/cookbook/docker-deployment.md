@@ -110,13 +110,19 @@ Three plugins: **Git** (repository context and version boundary), **Semantic Rel
 
 ## Run it
 
+Moonlit fills `$(DOCKER_USERNAME)`, `$(DOCKER_PASSWORD)` and `$(DEPLOY_HOST)` from the `MOONLIT_` host variables:
+
 ```bash
-export DOCKER_USERNAME=your_docker_username
-export DOCKER_PASSWORD=your_docker_password
-export DEPLOY_HOST=ssh://deploy@your-host
+export MOONLIT_DOCKER_USERNAME=your_docker_username
+export MOONLIT_DOCKER_PASSWORD=your_docker_password
+export MOONLIT_DEPLOY_HOST=ssh://deploy@your-host
 
 moonlit run
 ```
+
+:::caution[Use the `MOONLIT_` names]
+A plain `export DOCKER_USERNAME=...` does not fill `$(DOCKER_USERNAME)`. A `.env` file next to `release.yml` takes the plain names, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)). `docker.build-and-push` sends that folder to Docker as the build context by default, so list `.env` in `.dockerignore`.
+:::
 
 - [Docker Plugin](https://registry.moonlit.rs)
 - [Git Plugin](https://registry.moonlit.rs)

@@ -39,8 +39,9 @@ stages:
 
 Moonlit builds configuration as an ordered stack of layers. Later layers win:
 
-1. The base layer: a `.env` file in the working directory, plus environment variables prefixed
-   `MOONLIT_` with the prefix stripped. On a name collision the environment variable wins.
+1. The base layer: a `.env` file in the folder that holds the release file, plus host environment
+   variables prefixed `MOONLIT_` with the prefix stripped (see
+   [Environment Variables and `.env`](#environment-variables-and-env)).
 2. The release layer: `vars:<name>` and `args:<name>` from the YAML's `variables` and `arguments`
    sections. A CLI `--arg key=value` entry overrides the YAML `arguments`.
 3. The plugin layer, one per plugin at load time: the plugin's `config:` block, `$(...)`-substituted
@@ -53,6 +54,24 @@ Moonlit builds configuration as an ordered stack of layers. Later layers win:
 
 This layering is what lets a later step read an earlier step's output, and what lets a step override
 plugin-level config for its own call.
+
+## Environment Variables and `.env`
+
+`$(NAME)` does not read your shell's environment as it is. To give it a value, use one of these:
+
+| You set | What `$(GITHUB_TOKEN)` gets |
+|---|---|
+| `MOONLIT_GITHUB_TOKEN` on the host | That value |
+| `GITHUB_TOKEN=...` in `.env` | That value |
+| Both of the above | The host variable's value |
+| `GITHUB_TOKEN` on the host, without the prefix | Nothing from that variable |
+
+The `.env` file goes next to your `release.yml`. [`permissions.env`](./sandboxing.md) is a different
+control: it sets which host variables a plugin and its programs can see, and does not fill `$(...)`.
+
+:::caution[Secrets in `.env`]
+Every program the pipeline runs can read a `.env` file in that folder, such as a test script or a build tool, because it [runs with your own access](./sandboxing.md#programs-a-plugin-runs). Keep the file out of Git and out of what you publish: list it in `.dockerignore` if you build an image from that folder, and check `npm pack --dry-run` if you publish an npm package from it.
+:::
 
 ## `$(...)` Value Substitution
 
@@ -81,13 +100,13 @@ config:
   configuration: $(BUILD_CONFIGURATION:Release)
 ```
 
-If `BUILD_CONFIGURATION` isn't set, this resolves to `Release`.
+If neither `MOONLIT_BUILD_CONFIGURATION` on the host nor `BUILD_CONFIGURATION` in `.env` is set, this resolves to `Release`.
 
 ### Common Examples
 
 ```yaml
 config:
-  token: $(GITHUB_TOKEN)                    # environment variable
+  token: $(GITHUB_TOKEN)                    # MOONLIT_GITHUB_TOKEN, or GITHUB_TOKEN in .env
   branch: $(output:repo:branch)             # output from an earlier step
   version: $(vars:versionPrefix)$(output:version:nextVersion)  # embedded, mixed sources
 ```

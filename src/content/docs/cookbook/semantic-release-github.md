@@ -118,12 +118,20 @@ Four plugins: **Git** (repository context, tagging, pushing), **Semantic Release
 
 ## Run it
 
+Moonlit fills `$(GITHUB_TOKEN)` and `$(SLACK_TOKEN)` from the `MOONLIT_` host variables:
+
 ```bash
-export GITHUB_TOKEN=your_github_token
-export SLACK_TOKEN=your_slack_token
+export MOONLIT_GITHUB_TOKEN=your_github_token
+export MOONLIT_SLACK_TOKEN=your_slack_token
 
 moonlit run
 ```
+
+In GitHub Actions, set them in the step's `env` under the same `MOONLIT_` names (see [GitHub Actions](../guide/github-actions.md)).
+
+:::caution[Use the `MOONLIT_` names]
+A plain `export GITHUB_TOKEN=...` does not fill `$(GITHUB_TOKEN)`. A `.env` file next to `release.yml` takes the plain names, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)).
+:::
 
 - [Git Plugin](https://registry.moonlit.rs)
 - [Semantic Release Plugin](https://registry.moonlit.rs)
