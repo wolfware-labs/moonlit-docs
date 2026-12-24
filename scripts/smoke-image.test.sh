@@ -159,8 +159,8 @@ page "$many" >"$tmp/links"
 
 # A run whose check finds nothing must exit 1 and say which check failed on its last line.
 fail_case() {
-  local name="$1" page="$2" expected="$3" output actual=0
-  output="$(CASE_USER=101 CASE_UIDS=101 CASE_PAGE="$page" bash "$smoke" image 2>&1)" || actual=$?
+  local name="$1" page="$2" expected="$3" ports="${4:-}" output actual=0
+  output="$(CASE_USER=101 CASE_UIDS=101 CASE_PAGE="$page" CASE_PORTS="$ports" bash "$smoke" image 2>&1)" || actual=$?
   if [[ "$actual" -eq 1 && "${output##*$'\n'}" == "$expected" ]]; then
     echo "ok: $name"
   else
@@ -171,6 +171,9 @@ fail_case() {
 
 page 0 >"$tmp/no-css"
 fail_case 'says when the home page has no style sheet' "$tmp/no-css" 'FAIL: / references a /_astro css file'
+# A ports file that does not exist makes the docker port stub fail.
+fail_case 'says when docker port fails' "$tmp/page" 'FAIL: the container publishes 8080 (container ; last log lines: )' \
+  "$tmp/no-such-file"
 
 pass_case 'passes a container that serves every page' "$tmp/page" ''
 pass_case 'takes the first of many style sheets' "$tmp/links" ''
