@@ -154,7 +154,7 @@ config:
   configuration: $(BUILD_CONFIGURATION:Release)   # with a literal default
 ```
 
-A name such as `$(GITHUB_TOKEN)` is read from the host variable `MOONLIT_GITHUB_TOKEN`, or from `GITHUB_TOKEN` in the working directory's `.env` file, not from a plain host variable.
+A name such as `$(GITHUB_TOKEN)` is read from the host variable `MOONLIT_GITHUB_TOKEN`, or from `GITHUB_TOKEN` in a `.env` file next to `release.yml`, not from a plain host variable.
 
 See [Configuration](../guide/concepts/configuration.md) for the full substitution, layering, and condition-expression rules; they apply identically wherever `$(...)` appears in this file.
 

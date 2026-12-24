@@ -142,7 +142,7 @@ If the push fails, the message points to the cause:
 
 ## Run it
 
-Moonlit fills `$(NUGET_API_KEY)` from the host variable `MOONLIT_NUGET_API_KEY`, or from `NUGET_API_KEY` in a `.env` file in the working directory. When both are set, the host variable wins.
+Moonlit fills `$(NUGET_API_KEY)` from the host variable `MOONLIT_NUGET_API_KEY`, or from `NUGET_API_KEY` in a `.env` file next to `release.yml`. When both are set, the host variable wins.
 
 ```bash
 export MOONLIT_NUGET_API_KEY=your_key
@@ -155,7 +155,7 @@ To use a `.env` file, put `NUGET_API_KEY=your_key` in it, keep the file out of G
 :::caution[Your project code and the key]
 Do not export a plain `NUGET_API_KEY`. Moonlit does not fill `$(NUGET_API_KEY)` from it, and the `env` grant would put it in the environment of every `dotnet` command this plugin runs.
 
-That only keeps the key out of those environments. The programs `dotnet` runs have your own access, so project code, such as a test dependency or an MSBuild task, can still read a `.env` file in the working directory ([Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs)). Use a nuget.org key limited to this package and to push, with a short expiry.
+That only keeps the key out of those environments. The programs `dotnet` runs have your own access, so project code, such as a test dependency or an MSBuild task, can still read a `.env` file next to `release.yml` ([Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs)). Use a nuget.org key limited to this package and to push, with a short expiry.
 :::
 
 - [Dotnet Plugin](https://registry.moonlit.rs)
