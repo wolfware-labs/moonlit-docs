@@ -149,10 +149,12 @@ Anywhere in the file, `$(...)` resolves a path against the accumulated configura
 
 ```yaml
 config:
-  token: $(GITHUB_TOKEN)                     # environment variable
+  token: $(GITHUB_TOKEN)                     # MOONLIT_GITHUB_TOKEN, or GITHUB_TOKEN in .env
   branch: $(output:repo:branch)              # an earlier step's output
   configuration: $(BUILD_CONFIGURATION:Release)   # with a literal default
 ```
+
+A name such as `$(GITHUB_TOKEN)` is read from the host variable `MOONLIT_GITHUB_TOKEN`, or from `GITHUB_TOKEN` in the working directory's `.env` file, not from a plain host variable.
 
 See [Configuration](../guide/concepts/configuration.md) for the full substitution, layering, and condition-expression rules; they apply identically wherever `$(...)` appears in this file.
 
@@ -188,8 +190,11 @@ plugins:
 
   - name: dotnet
     url: "oci://registry.moonlit.rs/wolfware/dotnet:1.0.0"
+    config:
+      nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
+      env: ["NUGET_API_KEY"]
       filesystem: read-write
 
 stages:
@@ -242,6 +247,8 @@ stages:
         changelog: $(output:changelog:categories)
         prerelease: $(output:version:isPrerelease)
 ```
+
+The `publish` step needs the `dotnet` plugin's `env: ["NUGET_API_KEY"]` grant and .NET SDK 10.0.300 or later, because `dotnet.push` passes the key to `dotnet` in that environment variable. The [NuGet Release Pipeline](../cookbook/nuget-release.md) shows how to supply the key.
 
 ## Next Steps
 

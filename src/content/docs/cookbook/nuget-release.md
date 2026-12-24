@@ -3,7 +3,7 @@ title: NuGet Release Pipeline
 description: A complete Moonlit pipeline that tests a .NET project, computes the next version from conventional commits, and packs and publishes it to nuget.org
 ---
 
-A full pipeline that runs the test suite, computes the next version from conventional commits, builds and packs the project, publishes the package to nuget.org, and tags the release in Git.
+For .NET maintainers who publish to nuget.org: you end up with a `release.yml` that runs your tests, computes the next version from conventional commits, builds and packs the project, publishes the package and tags the release in Git.
 
 A `dotnet.test` stage gates the release on a green test run, and `sr.generate-changelog` writes a changelog alongside the version calculation.
 
@@ -12,6 +12,7 @@ A `dotnet.test` stage gates the release on a green test run, and `sr.generate-ch
 - A .NET project you want to package as a NuGet package, plus its test project
 - A Git repository
 - A NuGet API key with push permission on the target feed
+- .NET SDK 10.0.300 or later where the pipeline runs: `dotnet.push` passes the key to `dotnet` in the `NUGET_API_KEY` environment variable, which NuGet reads from that SDK on
 - The `git`, `sr` (Semantic Release), and `dotnet` plugin references below
 
 ## `release.yml`
@@ -34,6 +35,7 @@ plugins:
       nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
+      env: ["NUGET_API_KEY"]
       filesystem: read-write
 
 stages:
@@ -102,7 +104,13 @@ stages:
 
 ### Plugins
 
-Three plugins: **Git** (repository context, tagging, pushing), **Semantic Release** (conventional-commit parsing, version calculation, changelog), and **Dotnet** (test, build, pack, push). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all, since it works entirely from the commit data it is given. Dotnet needs `exec: ["dotnet"]` plus `filesystem: read-write`, since `pack` and `test` write their output into a `.moonlit/` directory under the working directory. Plugin-level config sets `nugetApiKey`, used as the fallback source and key for `dotnet.push`. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
+| Plugin and use | Permissions |
+|---|---|
+| `git`: repository context, tagging, pushing | `exec: ["git"]` |
+| `sr` (Semantic Release): commit parsing, version, changelog | None, it works from the commit data it is given |
+| `dotnet`: test, build, pack, push | `exec: ["dotnet"]`<br>`env: ["NUGET_API_KEY"]`<br>`filesystem: read-write` |
+
+`dotnet` needs `filesystem: read-write` because `pack` and `test` write their output into a `.moonlit/` directory under the working directory. The `env` grant lets the plugin set the API key on the `dotnet` process. Its `nugetApiKey` config is the key `dotnet.push` uses. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
 
 ### Analyze stage
 
@@ -122,15 +130,31 @@ Three plugins: **Git** (repository context, tagging, pushing), **Semantic Releas
 
 ### Release stage
 
-`dotnet.push` publishes the package to nuget.org (the default `nugetSource`) using the plugin-level `nugetApiKey`. `git.tag` then records the release as a Git tag, and `git.push` pushes the branch and the new tag to `origin`.
+`dotnet.push` publishes the package to nuget.org (the default `nugetSource`) using the plugin-level `nugetApiKey`. The key reaches `dotnet` in `NUGET_API_KEY`, not on the command line. `git.tag` then records the release as a Git tag, and `git.push` pushes the branch and the new tag to `origin`.
+
+If the push fails, the message points to the cause:
+
+| Message contains | Fix |
+|---|---|
+| `setting 'NUGET_API_KEY' for 'dotnet' is not permitted` | Add `env: ["NUGET_API_KEY"]` to the `dotnet` plugin's `permissions` |
+| `dotnet did not read the API key` | Install .NET SDK 10.0.300 or later |
+| `Authentication error` | Check the key and its push permission |
 
 ## Run it
 
+Moonlit fills `$(NUGET_API_KEY)` from the host variable `MOONLIT_NUGET_API_KEY`, or from `NUGET_API_KEY` in a `.env` file in the working directory. When both are set, the host variable wins.
+
 ```bash
-export NUGET_API_KEY=your_nuget_api_key
+export MOONLIT_NUGET_API_KEY=your_key
 
 moonlit run
 ```
+
+To use a `.env` file, put `NUGET_API_KEY=your_key` in it, keep the file out of Git and run `moonlit run`.
+
+:::caution[Do not export the plain name]
+Moonlit does not fill `$(NUGET_API_KEY)` from a host variable named `NUGET_API_KEY`. Because of the `env` grant, it would also reach every `dotnet` command this plugin runs, including the project code that `test`, `build` and `pack` run.
+:::
 
 - [Dotnet Plugin](https://registry.moonlit.rs)
 - [Git Plugin](https://registry.moonlit.rs)
