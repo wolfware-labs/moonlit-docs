@@ -152,8 +152,10 @@ moonlit run
 
 To use a `.env` file, put `NUGET_API_KEY=your_key` in it, keep the file out of Git and run `moonlit run`.
 
-:::caution[Do not export the plain name]
-Moonlit does not fill `$(NUGET_API_KEY)` from a host variable named `NUGET_API_KEY`. Because of the `env` grant, it would also reach every `dotnet` command this plugin runs, including the project code that `test`, `build` and `pack` run.
+:::caution[Your project code and the key]
+Do not export a plain `NUGET_API_KEY`. Moonlit does not fill `$(NUGET_API_KEY)` from it, and the `env` grant would put it in the environment of every `dotnet` command this plugin runs.
+
+That only keeps the key out of those environments. The programs `dotnet` runs have your own access, so project code, such as a test dependency or an MSBuild task, can still read a `.env` file in the working directory ([Programs a Plugin Runs](../guide/concepts/sandboxing.md#programs-a-plugin-runs)). Use a nuget.org key limited to this package and to push, with a short expiry.
 :::
 
 - [Dotnet Plugin](https://registry.moonlit.rs)
