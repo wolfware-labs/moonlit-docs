@@ -27,8 +27,10 @@ container_state() {
     "last log lines: $(docker logs --tail 5 "$cid" 2>&1 | tr '\n' ' ')"
 }
 
+# First matches are taken with `sed -n 1p`, which reads to the end. `head -1` closes the pipe at once, and pipefail
+# then reports the writer's broken pipe (141) as a failure.
 # docker port fails once the container has exited, so a failed call leaves the port empty.
-port="$(docker port "$cid" 8080/tcp 2>/dev/null | head -1 | sed 's/.*://')" || port=""
+port="$(docker port "$cid" 8080/tcp 2>/dev/null | sed -n 1p | sed 's/.*://')" || port=""
 [ -n "$port" ] || fail "the container publishes 8080 ($(container_state))"
 base="http://127.0.0.1:$port"
 
@@ -81,7 +83,7 @@ ok "the healthcheck passes"
 get() {
   status="$(curl -sS -D "$tmp/h" -o "$tmp/b" -w '%{http_code}' "$base$1")"
 }
-header() { grep -i "^$1:" "$tmp/h" | head -1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//'; }
+header() { grep -i "^$1:" "$tmp/h" | sed -n 1p | cut -d: -f2- | tr -d '\r' | sed 's/^ *//'; }
 
 # The server-level security headers. A location with its own add_header drops them unless it
 # repeats every one, so each response checked here must carry the full set.
@@ -144,7 +146,7 @@ get /no-such-page/
 [ "$status" = 404 ] || fail "/no-such-page/ returns 404 (got $status)"
 ok "/no-such-page/ returns 404"
 
-css="$(grep -o '/_astro/[^"]*\.css' "$tmp/index.html" | head -1)"
+css="$(grep -o '/_astro/[^"]*\.css' "$tmp/index.html" | sed -n 1p)"
 [ -n "$css" ] || fail "/ references a /_astro css file"
 get "$css"
 [ "$status" = 200 ] || fail "$css returns 200 (got $status)"
