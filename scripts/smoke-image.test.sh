@@ -191,6 +191,15 @@ unhandled_case() {
 unhandled_case 'prints one FAIL line when curl fails on a page' CASE_GET_STATUS 52
 unhandled_case 'prints one FAIL line when docker inspect fails on the image user' CASE_INSPECT_STATUS 126
 
+# Run with no image, the script stops at bash's usage message, not at the catch-all.
+output="$(bash "$smoke" 2>&1 >/dev/null)" && actual=0 || actual=$?
+if [[ "$actual" -eq 1 && "$output" == *'usage: smoke-image.sh <image-ref>'* && "$output" != *'FAIL: line'* ]]; then
+  echo 'ok: prints the usage error when no image is given'
+else
+  printf 'FAIL: prints the usage error when no image is given (got %d, output %q)\n' "$actual" "$output"
+  failed=1
+fi
+
 page 0 >"$tmp/no-css"
 fail_case 'says when the home page has no style sheet' "$tmp/no-css" 'FAIL: / references a /_astro css file'
 # A ports file that does not exist makes the docker port stub fail.
