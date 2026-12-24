@@ -66,7 +66,7 @@ plugin-level config for its own call.
 | Both of the above | The host variable's value |
 | `GITHUB_TOKEN` on the host, without the prefix | Nothing from that variable |
 
-The `.env` file goes next to your `release.yml`. [`permissions.env`](./sandboxing.md) is a different
+The `.env` file goes in the same folder as the pipeline file you run: `release.yml` or `release.yaml` by default, or the file you pass with `-f`. [`permissions.env`](./sandboxing.md) is a different
 control: it sets which host variables a plugin and its programs can see, and does not fill `$(...)`.
 
 :::caution[Secrets and the programs a pipeline runs]
