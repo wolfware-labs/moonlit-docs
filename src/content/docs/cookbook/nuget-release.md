@@ -127,7 +127,7 @@ Three plugins: **Git** (repository context, tagging, pushing), **Semantic Releas
 ## Run it
 
 ```bash
-export NUGET_API_KEY=your_nuget_api_key
+export MOONLIT_NUGET_API_KEY=your_nuget_api_key
 
 moonlit run
 ```
