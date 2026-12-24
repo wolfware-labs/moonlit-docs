@@ -26,6 +26,7 @@ docker() {
       case "$*" in
         *ExposedPorts*) echo '{"8080/tcp":{}}' ;;
         *Config.User*)
+          # CASE_INSPECT_STATUS is the status the image user call fails with, unset for a call that works.
           [ -z "${CASE_INSPECT_STATUS:-}" ] || return "$CASE_INSPECT_STATUS"
           printf '%s\n' "$CASE_USER" ;;
         *State.Health*) echo healthy ;;
@@ -50,6 +51,7 @@ curl() {
   done
   [[ "$url" == http://127.0.0.1:49152/* ]] || return 1
   [ -n "$headers" ] || return 0
+  # CASE_GET_STATUS is the status a page request fails with, after the readiness call, unset for one that works.
   [ -z "${CASE_GET_STATUS:-}" ] || return "$CASE_GET_STATUS"
   path="/${url#http://*/}"
   case "$path" in
