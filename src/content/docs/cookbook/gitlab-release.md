@@ -115,7 +115,7 @@ export MOONLIT_GITLAB_TOKEN=your_gitlab_token
 moonlit run
 ```
 
-In GitLab CI, name the CI/CD variable `MOONLIT_GITLAB_TOKEN`.
+In GitLab CI, name the CI/CD variable `MOONLIT_GITLAB_TOKEN`, mark it masked and protected, and run the release job on a protected branch. GitLab gives a protected variable only to pipelines on protected branches and tags.
 
 :::caution[Use the `MOONLIT_` names]
 A plain `export GITLAB_TOKEN=...` does not fill `$(GITLAB_TOKEN)`. A `.env` file next to `release.yml` takes the plain names, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)).

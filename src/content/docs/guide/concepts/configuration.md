@@ -69,7 +69,9 @@ plugin-level config for its own call.
 The `.env` file goes next to your `release.yml`. [`permissions.env`](./sandboxing.md) is a different
 control: it sets which host variables a plugin and its programs can see, and does not fill `$(...)`.
 
-:::caution[Secrets in `.env`]
+:::caution[Secrets and the programs a pipeline runs]
+A `MOONLIT_` variable is not passed to the programs a pipeline runs unless `permissions.env` covers its name. They still run as your user and may be able to read it from the `moonlit` process, so use narrow, short-lived tokens.
+
 Every program the pipeline runs can read a `.env` file in that folder, such as a test script or a build tool, because it [runs with your own access](./sandboxing.md#programs-a-plugin-runs). Keep the file out of Git and out of what you publish: list it in `.dockerignore` if you build an image from that folder, and check `npm pack --dry-run` if you publish an npm package from it.
 :::
 
