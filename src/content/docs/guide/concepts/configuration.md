@@ -17,21 +17,21 @@ name: "My Pipeline"
 plugins:
   - name: plugin1
     url: "oci://registry.example.com/namespace/plugin1:1.0.0"
-    config:
-      # Plugin-specific configuration
+    config: {} # Plugin settings
 
 stages:
   stage1:
     - name: step1
       run: "plugin1.middleware1"
-      config:
-        # Step-specific configuration
+      config: {} # Step settings
 ```
 
 - `name` is the pipeline's name.
 - `plugins` lists the plugins the pipeline uses (see [Plugins System](./plugins.md)).
 - `stages` is an ordered map of stage name to a list of steps (see
   [Stages and Steps](./stages-steps.md)).
+- `config` holds settings for a plugin or step. If there are no settings, use `config: {}` or omit
+  the key. A comment alone leaves the value empty.
 - `variables` holds values you can reference throughout the pipeline.
 - `arguments` holds values that can be overridden from the command line.
 
