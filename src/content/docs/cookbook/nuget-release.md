@@ -12,7 +12,7 @@ A `dotnet.test` stage gates the release on a green test run, and `sr.generate-ch
 - A .NET project you want to package as a NuGet package, plus its test project
 - A Git repository
 - A NuGet API key with push permission on the target feed
-- .NET SDK 10.0.300 or later where the pipeline runs: `dotnet.push` passes the key to `dotnet` in the `NUGET_API_KEY` environment variable, which NuGet reads from that SDK on
+- .NET SDK 10.0.300 or later where the pipeline runs: `dotnet.push` passes the key to `dotnet` in the `NUGET_API_KEY` environment variable, and older SDKs do not read it
 - The `git`, `sr` (Semantic Release), and `dotnet` plugin references below
 
 ## `release.yml`
