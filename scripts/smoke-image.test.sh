@@ -25,7 +25,9 @@ docker() {
     inspect)
       case "$*" in
         *ExposedPorts*) echo '{"8080/tcp":{}}' ;;
-        *Config.User*) printf '%s\n' "$CASE_USER" ;;
+        *Config.User*)
+          [ -z "${CASE_INSPECT_STATUS:-}" ] || return "$CASE_INSPECT_STATUS"
+          printf '%s\n' "$CASE_USER" ;;
         *State.Health*) echo healthy ;;
       esac ;;
   esac
@@ -48,6 +50,7 @@ curl() {
   done
   [[ "$url" == http://127.0.0.1:49152/* ]] || return 1
   [ -n "$headers" ] || return 0
+  [ -z "${CASE_GET_STATUS:-}" ] || return "$CASE_GET_STATUS"
   path="/${url#http://*/}"
   case "$path" in
     /guide/installation) status=301 location=/guide/installation/ ;;
@@ -140,7 +143,7 @@ page() {
 pass_case() {
   local name="$1" page="$2" ports="$3" output actual=0
   output="$(CASE_USER=101 CASE_UIDS=101 CASE_PAGE="$page" CASE_PORTS="$ports" bash "$smoke" image 2>&1)" || actual=$?
-  if [[ "$actual" -eq 0 && "$output" == *"ok: /_astro/0.css is immutable and keeps security headers" ]]; then
+  if [[ "$actual" -eq 0 && "$output" != *"FAIL: line"* && "$output" == *"ok: /_astro/0.css is immutable and keeps security headers" ]]; then
     echo "ok: $name"
   else
     printf 'FAIL: %s (expected exit 0, got %d, output %q)\n' "$name" "$actual" "$output"
@@ -168,6 +171,23 @@ fail_case() {
     failed=1
   fi
 }
+
+# A failure that no check handles still ends with one FAIL line. $2 names the stub setting that makes a call
+# fail, and $3 is the status it fails with.
+unhandled_case() {
+  local name="$1" setting="$2" code="$3" output lines actual=0
+  output="$(env "$setting=$code" CASE_USER=101 CASE_UIDS=101 CASE_PAGE="$tmp/page" bash "$smoke" image 2>&1)" || actual=$?
+  lines="$(grep '^FAIL' <<<"$output")" || lines=""
+  if [[ "$actual" -eq "$code" && "$lines" =~ ^"FAIL: line "[0-9]+" ended with status $code"$ ]]; then
+    echo "ok: $name"
+  else
+    printf 'FAIL: %s (expected exit %d, got %d, output %q)\n' "$name" "$code" "$actual" "$output"
+    failed=1
+  fi
+}
+
+unhandled_case 'prints one FAIL line when curl fails on a page' CASE_GET_STATUS 52
+unhandled_case 'prints one FAIL line when docker inspect fails on the image user' CASE_INSPECT_STATUS 126
 
 page 0 >"$tmp/no-css"
 fail_case 'says when the home page has no style sheet' "$tmp/no-css" 'FAIL: / references a /_astro css file'

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the built site image and checks routing, redirects and headers.
 # Usage: scripts/smoke-image.sh <image-ref>
-set -euo pipefail
+set -Eeuo pipefail
+trap 'code=$?; [ "$BASH_SUBSHELL" -gt 0 ] || echo "FAIL: line $LINENO ended with status $code" >&2' ERR
 
 image="${1:?usage: smoke-image.sh <image-ref>}"
 
