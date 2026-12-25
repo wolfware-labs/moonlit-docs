@@ -44,7 +44,7 @@ Before running it, check that the file parses, the plugin resolves, and every `r
 moonlit validate
 ```
 
-`moonlit validate` parses the YAML, resolves plugins and checks middleware names. It runs plugin code to read metadata, initialize the plugins and list their middlewares. It skips the steps themselves. In this step and in the dry run below, that code runs with the permissions the file grants, and any program `exec` allows runs with [your own access](./concepts/sandboxing.md#programs-a-plugin-runs).
+`moonlit validate` parses the YAML, resolves plugins and checks middleware names. It runs plugin code to read metadata, initialize the plugins and list their middlewares. It skips the steps themselves. In this step and in the dry run below, that code runs with the permissions the file grants, and any program `exec` allows runs with [your own access](./concepts/sandboxing.md#programs-a-plugin-runs). Review the file's plugins and permissions first.
 
 ## Step 3: Preview With a Dry Run
 
