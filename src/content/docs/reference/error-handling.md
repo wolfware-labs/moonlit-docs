@@ -7,15 +7,30 @@ This page documents how `moonlit` reports failures: the exit codes it returns, h
 
 ## Exit Codes
 
+### Running and validating pipelines
+
 | Code | Meaning |
 |---|---|
 | `0` | Success. |
 | `1` | General or unexpected error (an internal engine failure, an I/O error unrelated to configuration, a missing home directory). |
-| `2` | Configuration error: an invalid or missing pipeline file, a YAML validation failure, an unknown plugin/middleware reference, or a bad CLI argument. |
-| `3` | Plugin load error: a plugin failed to resolve, download, verify, instantiate, or initialize. |
+| `2` | Configuration error: an invalid or missing pipeline file, a YAML validation failure, an unknown plugin/middleware reference, a missing required grant or a bad CLI argument. |
+| `3` | Plugin load error: a plugin failed to resolve, download, verify, instantiate, or initialize, or targets an incompatible contract. |
 | `4` | Pipeline execution error: a step failed during the run, timed out, or the run was cancelled. |
 
-These codes are consistent across `run` and `validate`. `validate` shares the load and resolve path of `run --dry-run`, so it can return `0`, `2`, or `3`, but never `4`, because it never executes a step.
+Both `run` and `validate` can exit with 1 if the engine fails to start. Validation skips the execution phase, so it can return 0, 1, 2 or 3.
+
+### Finding and managing plugins
+
+All four commands return 0 on success, including a search with no matches. Invalid arguments and file errors return 2.
+
+| Command | Other exit codes |
+|---|---|
+| `search` | 2 for a plain `http://` registry address that is not on this machine. 3 if the address is malformed, the registry cannot be reached or the query fails. |
+| `add` | 1 if you decline. 2 for a duplicate entry or a missing `--yes` without a terminal. 3 if a registry lookup, download or component check fails. |
+| `update` | 1 if you decline an update or a plugin check fails. Other updates can still apply. 2 for an unknown name or invalid target. 3 if the registry is unreachable or the network fails during a download. |
+| `doctor` | 1 if you decline a repair or problems remain, even if other fixes succeed. 3 if Moonlit cannot reach the registry to check or plan repairs. |
+
+Interrupting a prompt returns 1. Other prompt errors return 2. Without a terminal, `update` and `doctor` can still write version-only changes. If a change needs new grants and you omit `--yes`, they exit with 2 and leave the file alone. Exit 3 also leaves the file unchanged.
 
 ## How Errors Render
 
@@ -27,16 +42,16 @@ Configuration and plugin-load errors are rendered as [miette](https://docs.rs/mi
 No plugin is declared with the alias 'gh'.
 ```
 
-with the diagnostic code `moonlit::config` and a span pointing at the `run:` line that referenced it. The source is labeled with the file that was actually read (`release.yml` or `release.yaml`). CLI-side input problems, such as a missing pipeline file, use the code `moonlit::cli::input` and carry no span. In `plain` mode (auto-selected off a TTY, for example in CI) the same information prints without ANSI styling or spinners.
+The diagnostic code is `moonlit::config::unknown_plugin`. The span points at the `run:` line in the file Moonlit read. A missing pipeline file has code `moonlit::pipeline::manifest` and no span.
 
-Pass `-v`/`--verbose` to print the full error chain instead of a single-line cause.
+`-v`/`--verbose` shows debug and trace step logs in pretty and plain modes. The flag leaves the diagnostic report unchanged.
 
 ### JSON Mode
 
-With `--output json`, a top-level failure is printed to stdout as a single JSON object instead of a diagnostic report:
+With `--output json`, `run` and `validate` print a top-level diagnostic to stdout as one JSON object. When a diagnostic has a code, the object includes `code`. A contract mismatch also includes a `plugins` array identifying the affected plugins and contract versions. Argument parsing happens before the command runs, and other commands such as `plugin inspect` can report errors on stderr.
 
 ```json
-{"type":"error","message":"No plugin is declared with the alias 'gh'.","exit_code":2}
+{"type":"error","message":"No plugin is declared with the alias 'gh'.","exit_code":2,"code":"moonlit::config::unknown_plugin"}
 ```
 
 During a run, `--output json` also emits one JSON object per line for every pipeline event as it happens, each tagged with a `type` field: `plugin_resolving`, `plugin_pull_progress`, `plugin_ready`, `step_started`, `step_log`, `step_progress`, `step_skipped`, `step_finished`, `pipeline_halted`, and `pipeline_finished`. For example:
@@ -52,9 +67,9 @@ Durations are integer milliseconds. This makes `--output json` suitable for CI s
 
 ### Pipeline File Not Found
 
-**Symptom**: `No pipeline file found in '<dir>' (looked for release.yml, release.yaml).`, `Pipeline file '<path>' does not exist.`, `Pipeline file '<path>' must have a .yml or .yaml extension.`, or `Working directory '<dir>' does not exist.`
+Moonlit reports `No pipeline file found in '<dir>' (looked for release.yml, release.yaml).` or `Pipeline file '<path>' does not exist.`
 
-**Fix**: Pass the correct path with `-f`/`--file`, or run `moonlit` from the directory containing `release.yml`. Only `release.yml` and `release.yaml` are discovered automatically; any other file name must be passed explicitly.
+Pass the path with `-f` or `--file-path`, or use `moonlit run` or `moonlit validate` from the directory containing `release.yml` or `release.yaml`. Bare `moonlit` prints help. A file you name explicitly can have any extension.
 
 ### Invalid `run:` Format
 
@@ -76,7 +91,7 @@ Durations are integer milliseconds. This makes `--output json` suitable for CI s
 
 ### Missing Values
 
-**Symptom**: `Key 'plugins' expects a sequence of plugins, but has no value.`, `Key 'build' expects a sequence of steps, but has no value.`, `Expected a sequence for a stage's steps.`, or `Expected a mapping for a step.`
+**Symptom**: `Key 'plugins' expects a sequence of plugins, but has no value.`, `Key 'build' expects a sequence of steps, but has no value.`, `Key 'build' expects a sequence of steps, but has a mapping.`, or `Expected a mapping for a step.`
 
 **Fix**: Every schema key that is present must carry a value of the right shape. A stage must contain a list of steps, a step must be a mapping, and `plugins` must be a list of plugin mappings.
 
@@ -92,6 +107,10 @@ Durations are integer milliseconds. This makes `--output json` suitable for CI s
 
 **Fix**: A pipeline must declare at least one stage under `stages:`, and at least one entry under `plugins:`.
 
+### Missing Required Permissions
+
+If a plugin asks for required permissions the file doesn't grant, `run` and `validate` stop with `release file does not grant what its plugins need` (exit 2). Moonlit checks these requests after `describe` and before `init`. Review the missing permissions with [`moonlit doctor`](./cli.md#moonlit-doctor). Grant only the access you intend. A program the plugin can start runs with your own access.
+
 ### Denied Capability at Run Time
 
 **Symptom**: A step logs a warning such as `blocked from connecting to 'uploads.github.com'`, `blocked from running 'docker'`, or `blocked from using 'GIT_AUTHOR_NAME'`, each followed by the `permissions` key to add, and the step then fails, unless the plugin declared that permission optional and handles the error the refused call returns.
@@ -101,6 +120,8 @@ Durations are integer milliseconds. This makes `--output json` suitable for CI s
 ### Plugin Failed to Load
 
 **Symptom**: The plugin-resolution phase reports `failed to load plugin '<name>': ...` and the run stops with exit code `3`. The message says why: the plugin couldn't be pulled (`plugin not found`, `network error while resolving plugin`), its content digest didn't match, authentication failed (`authentication failed for registry`), the artifact isn't a Moonlit plugin (`not a Moonlit/wasm plugin artifact`), it failed to instantiate, or its `init` rejected the plugin-level `config:` (for example `GitHub token is not configured.`).
+
+A plugin built for a different contract also causes exit 3. Moonlit reports the mismatched plugins before it instantiates them. Choose compatible versions or [rebuild the components](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for `moonlit:plugin@0.4.0`.
 
 **Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, a cache miss is reported as `offline: no cached plugin for <ref>` instead of attempting a pull.
 

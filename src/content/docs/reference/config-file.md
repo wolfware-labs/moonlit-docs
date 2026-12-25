@@ -7,7 +7,7 @@ This page is the complete property-by-property reference for Moonlit's YAML pipe
 
 ## File Name and Location
 
-By default, `moonlit run` and `moonlit validate` look for `release.yml` in the working directory, then for `release.yaml`. Point either command at a different file with `-f`/`--file`; the path must end in `.yml` or `.yaml`, and a relative path is resolved against the working directory (`-w`/`--working-dir`).
+`moonlit run` and `moonlit validate` look for `release.yml` in the current directory, then `release.yaml`. Use `-f` or `--file-path` for any other filename, with or without an extension. A relative path starts in the current directory. The pipeline's working directory is the directory containing the file.
 
 ## Top-Level Schema
 
@@ -100,7 +100,7 @@ stages:
       run: dotnet.push
 ```
 
-Stages exist for organization and for the `-s`/`--stage` filter. At run time, all stages flatten into a single ordered list of steps executed one after another. A stage whose value is empty or is not a sequence is a configuration error. See [Stages and Steps](../guide/concepts/stages-steps.md) for the full execution model.
+Stages exist for organization and for the `-s`/`--stages` filter. At run time, all stages flatten into a single ordered list of steps executed one after another. A stage whose value is empty or is not a sequence is a configuration error. See [Stages and Steps](../guide/concepts/stages-steps.md) for the full execution model.
 
 ## Step Properties
 
@@ -245,6 +245,6 @@ stages:
 
 ## Next Steps
 
-- [CLI Reference](./cli.md) for the `-f`/`-w`/`-s`/`-a` flags that interact with this file
+- [CLI Reference](./cli.md) for the `-f`/`-s`/`-a` flags that interact with this file
 - [Error Handling](./error-handling.md) for how validation failures are reported
 - [Configuration](../guide/concepts/configuration.md) for the accumulator, substitution, and condition-expression model

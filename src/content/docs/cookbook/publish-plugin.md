@@ -9,17 +9,25 @@ A step-by-step CLI workflow that scaffolds a Rust plugin crate, builds it into a
 
 - A Rust toolchain
 - The WASI Preview 2 target: `rustup target add wasm32-wasip2`
+- Git, to check out the PDK source
 - An OCI registry you can push to (e.g. `ghcr.io`) and credentials for it
 
 ## 1. Scaffold
 
-Scaffolding is optional, since you can start from an existing crate instead, but it is the fastest way to get a working plugin skeleton:
+Scaffolding is optional, since you can start from an existing crate instead, but it is the fastest way to get a working plugin skeleton.
+
+:::caution[Moonlit 6.0.1 needs the PDK source]
+The commands below build against the PDK source from the release tag. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) explains why.
+:::
 
 ```bash
-moonlit plugin new my-plugin --namespace acme --license "MIT OR Apache-2.0"
+git clone --depth 1 --branch moonlit-v6.0.1 https://github.com/wolfware-labs/moonlit
+moonlit plugin new my-plugin --namespace acme --license "MIT OR Apache-2.0" \
+  --pdk-path "$PWD/moonlit/crates/pdk"
+cd my-plugin
 ```
 
-This creates a `my-plugin/` crate depending on `moonlit-pdk`, with a sample middleware wired up through the `moonlit_plugin!` macro. See the [Plugin SDK](../reference/plugin-development.md) reference for how to write middlewares and declare the plugin's config and capabilities.
+The scaffold depends on `moonlit-pdk` and exports the `greet` middleware through `moonlit_plugin!`. The scaffold writes the license to `moonlit-plugin.toml`. Set `license` and `description` under `[package]` in `Cargo.toml` before building to include them in the published artifact. See the [Plugin SDK](../reference/plugin-development.md) for how to write middlewares and declare permissions.
 
 ## 2. Build
 
@@ -37,11 +45,11 @@ Verify the component before publishing it:
 moonlit plugin inspect target/wasm32-wasip2/release/my_plugin.wasm
 ```
 
-This instantiates the component with zero capability grants and prints its name, version, and description, along with the middlewares it exports. Add `--output json` to see each middleware's input and output schema as well.
+Moonlit runs the component's metadata exports with no capability grants. It prints the name, version, any description and the exported middlewares. Add `--output json` to see the schemas and permission requests.
 
 ## 4. Log in
 
-Publishing requires stored credentials for the target registry:
+Moonlit tries inline Docker credentials for the target host first. If you have none or use a Docker credential helper, sign in with Moonlit.
 
 ```bash
 moonlit login ghcr.io --username my-user --token "$GHCR_TOKEN"
@@ -55,23 +63,21 @@ This writes the credential to `~/.config/moonlit/credentials.toml` with `0600` p
 moonlit plugin publish oci://ghcr.io/acme/my-plugin:1.0.0
 ```
 
-This pushes the release build to the registry, attaching provenance metadata read from `Cargo.toml` and `Cargo.lock`: the crate's `repository`, its `license`, and the resolved `moonlit-pdk` version.
+Moonlit pushes the component with its name, version and any description. It adds the repository and license from `Cargo.toml` when available. If the crate's `Cargo.lock` lists `moonlit-pdk`, its version goes in the artifact config.
 
 ## Use it in a pipeline
 
-Once published, reference the plugin like any other, granting only the capabilities its middlewares actually need:
+The generated `greet` middleware logs a greeting and returns it as an output. It needs no grants.
 
 ```yaml
 plugins:
   - name: my-plugin
     url: "oci://ghcr.io/acme/my-plugin:1.0.0"
-    permissions:
-      exec: ["some-tool"]
 
 stages:
   build:
     - name: run
-      run: my-plugin.some-middleware
+      run: my-plugin.greet
 ```
 
 Moonlit is deny-by-default: an omitted or empty `permissions:` block gets zero capabilities, so grant exactly what the plugin calls out to and nothing more. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.

@@ -265,7 +265,7 @@ By default, `moonlit run` looks for `release.yml` in the current directory, then
 moonlit run -f ./path/to/release.yml
 ```
 
-See the [CLI Reference](../../reference/cli.md) for the full set of command-line options, including the working-directory flag.
+See the [CLI Reference](../../reference/cli.md) for `--file-path` and the other command-line options. The pipeline runs in the directory containing the file.
 
 ## Next Steps
 

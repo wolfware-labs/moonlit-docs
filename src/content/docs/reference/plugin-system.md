@@ -12,7 +12,7 @@ works, and where capability enforcement actually sits. For the ABI itself, see t
 ## The component model, briefly
 
 Every plugin is a `wasm32-wasip2` WebAssembly component, meaning WASI Preview 2 and the component
-model rather than a core wasm module, and it targets the `moonlit:plugin@0.3.0` world. The engine
+model rather than a core wasm module, and it targets the `moonlit:plugin@0.4.0` world. The engine
 hosts components with [`wasmtime`](https://wasmtime.dev/), using `wasmtime-wasi` for the standard
 WASI imports and `wasmtime-wasi-http` for outgoing HTTP.
 
@@ -64,10 +64,9 @@ For `oci://` sources, `plugins/` is keyed by the OCI manifest digest, written as
 because `:` is not a valid path character on Windows. For `http(s)://` sources the key is
 `sha256(url)`. Nothing from `file://` is cached.
 
-`meta.json` records the source reference, digest, size, and pulled-at timestamp, along with the
-plugin's middleware names when the artifact declares them. That last part is why
-`moonlit plugin inspect` and the cache-listing commands can describe what is cached without
-re-instantiating a component.
+`meta.json` records the source reference, digest, size, pull time and any middleware names the
+artifact declares. `moonlit cache ls` reads those records. Even on a cache hit, `moonlit plugin inspect`
+instantiates the component and runs `describe` and `list-middlewares` with no capability grants.
 
 ## OCI resolution and pull
 
@@ -75,10 +74,11 @@ re-instantiating a component.
 convention, so it interoperates with `wkg`/`wasm-pkg-tools` and ORAS: `artifactType` is
 `application/vnd.wasm.component.v1+wasm`, the config blob has media type
 `application/vnd.wasm.config.v0+json` and carries a `moonlit` extension block (the
-`moonlit:plugin@0.3.0` world, the middleware names, and the `moonlit-pdk` version the plugin was
-built with), and there is a single component-bytes layer of media type `application/wasm`.
-`moonlit plugin publish` also stamps the manifest with `org.opencontainers.image.*` annotations for
-title, version, description, source repository, and license, all read from the crate's `Cargo.toml`.
+`moonlit:plugin@0.4.0` world, middleware names, declared permissions and, when available, the
+`moonlit-pdk` version in `sdkVersion`). A single layer of media type `application/wasm` holds the component.
+`moonlit plugin publish` takes the title, version and any description for the manifest annotations
+from the component. It reads the optional repository and license from the crate's `Cargo.toml`
+and looks for the PDK version in `Cargo.lock` in the same directory.
 
 Resolution proceeds:
 
@@ -128,10 +128,12 @@ None of this varies by plugin source: components resolved from `oci://`, `file:/
 Once instantiated, a `PluginInstance` is driven through the WIT exports in a fixed order for the life
 of the pipeline run:
 
-1. `describe` is read by `moonlit plugin inspect` and `moonlit plugin publish`. It is static
-   metadata and needs no config.
-2. `init` is called once, immediately after instantiation, with the plugin's `config:` block. An
-   `Err` here is a load-time failure (exit code 3).
+1. The engine calls `describe` to read metadata and permission requests. It checks every plugin's
+   required permissions against its grants before initializing any plugin. Missing grants stop the
+   load with exit code 2. Inspection and publishing also call `describe` and `list-middlewares`
+   without calling `init`.
+2. After those checks, `init` validates and binds the plugin's `config:` block. It returns no value
+   on success. An `Err` stops the load with exit code 3.
 3. `list-middlewares` is read at pipeline *build* time, before any step runs, to validate every
    step's `run:` reference. An unresolvable plugin or middleware name fails fast (exit code 2).
 4. `execute` is called once per step that targets this plugin, in step order, for the rest of the

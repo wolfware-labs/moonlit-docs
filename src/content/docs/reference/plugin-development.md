@@ -27,8 +27,9 @@ wraps `cargo build --target wasm32-wasip2` and verifies the output is a componen
 wasm module). Alongside `moonlit-pdk`, a plugin crate needs `serde` (with the `derive` feature),
 `serde_json`, and `schemars = "1"`; `moonlit plugin new` scaffolds all of this.
 
-Both crates are versioned together and follow semantic versioning. The current line targets
-plugin ABI `moonlit:plugin@0.3.0`.
+Both crates follow semantic versioning and are versioned independently. A plugin has to
+target the contract your CLI accepts. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin)
+says which PDK to build against.
 
 ## The `moonlit_plugin!` macro
 
@@ -63,13 +64,40 @@ moonlit_plugin! {
 
 | Field | Required | Type | Effect |
 |---|---|---|---|
-| `name` | yes | string literal | The plugin's `describe`/`init` metadata name. `version` and `description` are read automatically from `CARGO_PKG_VERSION` and `CARGO_PKG_DESCRIPTION`. |
+| `name` | yes | string literal | The plugin's `describe` metadata name. `version` and `description` are read automatically from `CARGO_PKG_VERSION` and `CARGO_PKG_DESCRIPTION`. |
 | `middlewares` | yes | `[Type, ...]` | Every `Middleware`-implementing type this plugin exports. Generates the `list-middlewares` table (with input and output schemas) and the `execute` dispatch arm for each. |
 | `icon` | no | string literal path | A `.png` or `.webp` file, relative to the crate's `Cargo.toml`, read at compile time and embedded as a `data:` URI in `plugin-metadata.icon`. A changed icon triggers a rebuild; a missing file or another extension is a compile error. |
 | `config` | no | a type implementing `PluginConfig` | Plugin-level config, decoded and validated once in `init` from the YAML `plugins[].config` block, then reachable from any middleware via `ctx.plugin_config::<T>()`. |
 | `state` | no | a `Default + Sync` type | Shared state held for the whole component instance's lifetime (one instance per pipeline run; see [Plugin System Architecture](./plugin-system.md)), reachable via `ctx.state::<T>()`. Wrap mutable fields in `Shared<T>` (below). |
+| `permissions` | no | `[entry, ...]` | The access the plugin asks for, returned by `describe`. The macro in the published 0.2.0 crate rejects this field, so it needs the [PDK source](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin). |
 
 Any other field is a compile error naming the accepted set.
+
+### Declaring permissions
+
+List the access your plugin needs and the reason for each entry:
+
+```rust
+moonlit_plugin! {
+    name: "my-plugin",
+    middlewares: [Greet],
+    permissions: [
+        network(["api.example.com"]) => "Calls the example API.",
+        optional exec(["git"]) => "Reads the current commit.",
+        env(["EXAMPLE_TOKEN"]) => "Reads the API token.",
+        filesystem(read_only) => "Reads the changelog.",
+    ],
+}
+```
+
+- `network`, `exec` and `env` take a non-empty list of strings. The only wildcards are `*` and `?`.
+- `filesystem` takes `read_only` or `read_write`.
+- Every entry needs a non-empty reason after `=>`.
+- `optional` marks access the plugin can work without. A pipeline that omits a required grant stops
+  with exit code 2 before any plugin's `init` runs.
+
+Declaring a permission does not grant it. The release file does. See
+[Sandboxing](../guide/concepts/sandboxing.md) for what each grant allows.
 
 ### Generated dispatch
 
@@ -111,8 +139,8 @@ pub trait Middleware: Default {
 - **`execute`**: the middleware body; return a `MiddlewareResult<Self::Output>`.
 
 Both `Input` and `Output` derive `schemars::JsonSchema`. The macro emits those schemas into the
-component's `list-middlewares` result, which is what lets `moonlit plugin inspect --output json`
-and the registry document a plugin's config keys and outputs without running it. Doc comments on
+component's `list-middlewares` result, which is what lets `moonlit plugin inspect <path-or-ref> --output json`
+and the registry document a plugin's config keys and outputs without executing a step. Doc comments on
 the fields become the schema descriptions.
 
 ## `Context`: the host bridge

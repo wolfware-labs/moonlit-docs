@@ -49,13 +49,11 @@ Plugins are WebAssembly components targeting WASI Preview 2 and the `moonlit:plu
 
 Running a pipeline follows the same sequence regardless of what plugins it uses:
 
-1. Parse. The CLI reads the YAML file and the engine turns it into a pipeline configuration.
-2. Resolve plugins. The engine resolves and instantiates every plugin in the `plugins` list in parallel, pulling from the local content-addressed cache or an OCI registry, or reading a `file://` or `http(s)://` reference, and then instantiating the component in `wasmtime`.
-3. Flatten stages. Stages collapse, in declaration order, into a single linear list of steps. Stage names matter only for the `-s`/`--stage` filter (see [Stages and Steps](./stages-steps.md)). They create no parallel branches and express no dependencies beyond ordering.
+1. Parse. The CLI reads the YAML file. The engine parses it and checks that every `run:` reference names a declared plugin alias.
+2. Load plugins. The engine resolves the components, checks their contracts and instantiates them. It reads their permission requests with `describe`, checks the required grants and calls `init` and `list-middlewares`.
+3. Flatten stages. The engine checks middleware names against the exports of each plugin, even in stages you leave out. It flattens the stages selected by `-s` or `--stages` into one list of steps in declaration order. See [Stages and Steps](./stages-steps.md).
 4. Execute steps, one after another. For each step the engine checks for cancellation, reports progress, evaluates `condition` and skips the step if it comes back falsy, merges the step's `config` over the accumulated configuration with `$(...)` substitution, calls the plugin's `execute` export (bounded by `--step-timeout` when one is set), records a `StepResult` of name, success, skipped, duration, and error, logs any warnings, stops the pipeline on failure unless `continueOnError` is set, appends the step's outputs under `output:<stepName>:<key>`, and finally evaluates `haltIf`, cleanly stopping the pipeline if it comes back truthy.
-5. Summarize. A summary table is rendered and the process exits with a code reflecting the outcome.
-
-Before step 2 begins, the engine also checks every step's `run:` reference against the middlewares each plugin reports, so an unknown plugin alias or middleware name is a load-time configuration error rather than a failure partway through the run.
+5. Summarize. Pretty and plain modes print a summary table. JSON mode emits a `pipeline_finished` event with the summary. The exit code reflects the outcome.
 
 ## Plugin Lifetime and Shared State
 
