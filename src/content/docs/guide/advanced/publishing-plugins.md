@@ -20,13 +20,15 @@ moonlit login --token "$MOONLIT_TOKEN"
 moonlit login ghcr.io --username my-user --token "$GHCR_TOKEN"
 ```
 
-Credentials are written to `~/.config/moonlit/credentials.toml` (created with `0600` permissions), keyed by registry host. Leaving `--username` unset stores a bearer token; supplying one stores basic auth. When resolving a plugin, Moonlit checks `~/.docker/config.json` first and falls back to this file, so a registry you are already logged into with Docker works without a separate login.
+Moonlit saves credentials by host in `~/.config/moonlit/credentials.toml` (mode `0600` on Unix). With `--token` alone, a terminal prompts for a username. Leave it blank to save a token-only credential, or enter a username for Basic auth. In CI with noninteractive stdin, omitting `--username` saves a token-only credential without prompting.
 
-`moonlit logout [host]` removes a stored credential, and revokes the token on the registry first when it came from the browser flow. See the [CLI reference](../../reference/cli.md#moonlit-login-host) for the full set of options.
+For both pulls and pushes, Moonlit checks for inline credentials for the host in `~/.docker/config.json` before trying its own file. If Docker stores credentials only in a helper, use `moonlit login`.
+
+`moonlit logout [host]` tries to revoke any token-only credential before removing it locally, even if you supplied it manually. `--local` skips revocation. Basic credentials are only removed locally. See the [CLI reference](../../reference/cli.md#moonlit-login-host) for login options.
 
 ## Build and Publish
 
-Publishing introspects your **release** build to read its name, version, description, and middleware list, then pushes it as a single-layer OCI artifact annotated with the crate's repository, license, and `moonlit-pdk` version:
+Publish your release build as a single-layer OCI artifact. Moonlit reads the name, version, description, middleware list and permissions from the component. It adds repository and license annotations if the crate's `Cargo.toml` supplies them. If `Cargo.lock` in that directory lists `moonlit-pdk`, the artifact config includes its version in `moonlit.sdkVersion`.
 
 ```bash
 moonlit plugin build --release
@@ -40,7 +42,7 @@ moonlit plugin publish oci://ghcr.io/acme/my-plugin:1.0.0 \
   --file target/wasm32-wasip2/release/my_plugin.wasm
 ```
 
-The `oci://` scheme on the reference is optional; a bare `ghcr.io/acme/my-plugin:1.0.0` works too. On success, `publish` prints the resolved reference, content digest, and artifact size.
+You can omit `oci://` and use `ghcr.io/acme/my-plugin:1.0.0`. On success, `publish` prints the reference, manifest digest and component size in bytes. It prints `unknown` for the digest if the registry leaves it out of the manifest URL.
 
 ## Reference Syntax
 

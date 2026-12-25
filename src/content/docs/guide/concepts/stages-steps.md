@@ -27,7 +27,7 @@ stages:
 
 ### Stage Execution
 
-At run time the engine flattens all stages, in declaration order, into a single linear list of steps and executes them one after another. Stage names create no parallel branches. They are there for organization and for the `-s`/`--stage` filter:
+At run time the engine flattens all stages, in declaration order, into a single linear list of steps and executes them one after another. Stage names create no parallel branches. They are there for organization and for the `-s`/`--stages` filter:
 
 ```bash
 moonlit run -s build,test

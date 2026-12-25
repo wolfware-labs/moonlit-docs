@@ -12,12 +12,10 @@ sandbox around it allows.
 A Moonlit plugin is a WebAssembly component built for WASI Preview 2 and the component model, and it
 implements the `moonlit:plugin` world. Every plugin exports four functions:
 
-- `describe` returns the plugin's name, version, description, and optional icon. It needs no
-  configuration, which is why `moonlit plugin inspect` and the registry can both call it on a plugin
-  they know nothing about.
-- `init` runs once after instantiation and receives the plugin's global `config` block. It returns
-  the plugin's name, version, and description. If it returns an error instead, the pipeline stops
-  with a plugin-load diagnostic.
+- `describe` returns the plugin's name, version, description, optional icon and permission
+  requests. It needs no configuration, so `moonlit plugin inspect` can call it without a pipeline.
+- `init` runs once during pipeline loading, after Moonlit checks the required grants. It receives
+  the plugin's global `config` block and returns no value on success. An error stops the load.
 - `list-middlewares` returns the middlewares the plugin provides, each with a name, a description,
   and JSON Schemas for its config and its outputs. This drives discovery in `moonlit plugin inspect`,
   and it also lets the engine validate every `run:` reference in your pipeline before anything
@@ -68,10 +66,11 @@ Each entry takes:
 
 ## Plugin Loading and Lifecycle
 
-When a pipeline starts, the engine loads every plugin in the `plugins` list in parallel. For each
-one it resolves the URL, pulling from the cache or the network as needed, instantiates the component
-in the `wasmtime` host, and calls `init` with that plugin's `config` block. If any plugin fails,
-loading aborts with a plugin diagnostic.
+Moonlit resolves each plugin and checks the component contract before instantiation. An incompatible
+contract stops the load with exit code 3. Moonlit then reads the permission requests from `describe`.
+If any required grant is missing, it stops with exit code 2 before calling `init` on any plugin.
+A grant lets the plugin use the requested capability. For example, a program you allow the plugin
+to start runs with [your own access](./sandboxing.md#programs-a-plugin-runs).
 
 A plugin is instantiated once and kept for the whole run, so middlewares on the same plugin can
 share in-memory state from one step to the next. [How Moonlit Works](./how-it-works.mdx) has the full

@@ -32,7 +32,7 @@ The scaffold creates:
 ```
 my-plugin/
 ├── Cargo.toml            # crate-type = ["cdylib"]; moonlit-pdk, serde, serde_json, schemars
-├── moonlit-plugin.toml   # publish metadata: name, namespace, description, license
+├── moonlit-plugin.toml   # name, namespace, description, license
 ├── src/lib.rs            # a sample "greet" middleware, its moonlit_plugin! block, and a unit test
 ├── README.md
 └── .gitignore
@@ -83,7 +83,7 @@ impl Middleware for Greet {
 - `NAME` is the identifier used after the `.` in a step's `run:` reference (for example `my-plugin.greet`).
 - `Input` is deserialized from the step's fully-substituted YAML config. It must implement `Default` so an absent config block still binds; `#[serde(default)]` makes every field optional. Scalars arrive as strings and are coerced into the field's type (`bool`, integers, floats, datetimes) as they bind.
 - `Output` must serialize to a JSON object; each field becomes an output key. Use `NoInput` and `NoOutput` for a middleware that takes no configuration or publishes nothing.
-- Both types derive `schemars::JsonSchema`. The macro embeds those schemas in the component, and doc comments on the fields become their descriptions, so `moonlit plugin inspect --output json` and the registry can document the middleware without running it.
+- Both types derive `schemars::JsonSchema`. The macro embeds those schemas in the component, and doc comments on the fields become their descriptions, so `moonlit plugin inspect <path-or-ref> --output json` and the registry can document the middleware without running it.
 - `execute` returns a `MiddlewareResult<Output>`: `ok(output)`, `failure(msg)`, or `.with_warning(msg)` chained onto either.
 
 ### The `Context`
@@ -160,7 +160,7 @@ moonlit_plugin! {
 }
 ```
 
-The version and description come from `Cargo.toml` (`version` and `description`), so keep those current; they are what `moonlit plugin inspect` and the registry display.
+The scaffold saves `--description` and `--license` in `moonlit-plugin.toml`. The macro reads `version` and `description` from the `[package]` section of `Cargo.toml`. To match the inspection example below, add `description = "Does things"` there before building. Set `license` there too if you want `moonlit plugin publish` to include it.
 
 ### Testing Without Wasm
 
@@ -188,6 +188,7 @@ mod tests {
 ## Building
 
 ```bash
+cd my-plugin
 moonlit plugin build --release
 ```
 
@@ -199,7 +200,7 @@ This wraps `cargo build --target wasm32-wasip2`, then verifies the output is a W
 moonlit plugin inspect target/wasm32-wasip2/release/my_plugin.wasm
 ```
 
-`inspect` instantiates the component with zero capability grants, calls its `describe` and `list-middlewares` exports, and prints the result:
+`inspect` runs `describe` and `list-middlewares` with no capability grants. It skips `init` and middleware execution. With the description set in `Cargo.toml`, the pretty output looks like this.
 
 ```
 my-plugin v0.1.0

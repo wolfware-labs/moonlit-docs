@@ -44,7 +44,7 @@ Before running it, check that the file parses, the plugin resolves, and every `r
 moonlit validate
 ```
 
-`moonlit validate` parses the YAML, resolves the plugins it references, and verifies the middleware names, all without executing anything.
+`moonlit validate` parses the YAML, resolves plugins and checks middleware names. It runs plugin code to read metadata, initialize the plugins and list their middlewares. It skips the steps themselves.
 
 ## Step 3: Preview With a Dry Run
 
