@@ -1,16 +1,16 @@
 ---
 title: Docker Deployment
-description: A complete Moonlit pipeline that computes the next version, builds a multi-platform Docker image, pushes it to a registry, and deploys it over SSH
+description: A complete Moonlit pipeline that computes the next version, builds a multi-platform Docker image, pushes it to a registry, deploys it over SSH, and tags the release in Git
 ---
 
-A full pipeline that computes the next version, builds a multi-platform Docker image, pushes it to a registry, and deploys it to a remote host with `docker compose`.
+A full pipeline that computes the next version, builds a multi-platform Docker image, pushes it to a registry, deploys it to a remote host with `docker compose`, and tags the release in Git.
 
-The last stage, `docker.deploy`, brings the freshly pushed image up on a remote host over SSH.
+The `docker.deploy` step brings the freshly pushed image up on a remote host over SSH. The last stage pushes the version tag that the next run starts from.
 
 ## Prerequisites
 
 - A project with a `Dockerfile`
-- Git and a checkout with a valid `HEAD` and an `origin` remote
+- Git, a checkout of `main` with the full history and all tags, and permission to push to the `origin` remote. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitHub Actions, set [`fetch-depth: 0`](../guide/github-actions.md#run-a-release-pipeline).
 - Access to a Docker registry (Docker Hub, GHCR, etc.) and its credentials
 - `docker` (with the `buildx` plugin) available on the machine running Moonlit
 - SSH access to the remote Docker daemon and a `docker-compose.yml` in the local pipeline directory that selects the pushed image using `APP_VERSION`
@@ -87,17 +87,27 @@ stages:
         composeFile: "./docker-compose.yml"
         environment:
           APP_VERSION: $(output:version:nextVersion)
+
+  release:
+    - name: createTag
+      run: git.tag
+      condition: $(output:repo:branch) == 'main'
+      config:
+        tagName: "v$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
+      condition: $(output:repo:branch) == 'main'
 ```
 
 ## Walkthrough
 
 ### Plugins
 
-- The Git plugin needs `exec: ["git"]` to read the repository.
+- Git needs `exec: ["git"]` and permission to push to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant.
 - Semantic Release uses the commit data from Git and needs no grants.
 - Docker runs `docker` and sets `APP_VERSION` for Compose. This pipeline passes the builder name from `setup-buildx` directly to `build-and-push`. If you use an SSH agent, add `SSH_AUTH_SOCK` to the Docker plugin's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). The plugin can read the variables you grant.
 
-Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
+Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
 ### Analyze stage
 
@@ -124,6 +134,12 @@ docker -H <host> compose -f ./docker-compose.yml up -d --pull always
 - Supply a nonblank `host` and `composeFile`. The plugin rejects `DOCKER_HOST` in `environment`.
 - Compose can use `APP_VERSION` to select the image. Each key in `environment` needs an `env` grant.
 - The step returns no outputs. Setting `service` fails because the plugin supports Compose only.
+
+### Release stage
+
+`git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline. This stage comes last, so after a failed deploy you can run the pipeline again at the same commit.
+
+Run this pipeline with `main` checked out. A run on another branch still pushes the image but does not deploy or tag it, so a later run can push the same version again. On a detached `HEAD`, as in some CI checkouts, `git.repo-context` returns `HEAD` as the branch, so the run also pushes the image and skips the deploy and the tag.
 
 ## Run it
 

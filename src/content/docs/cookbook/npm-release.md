@@ -8,7 +8,7 @@ A full pipeline that installs and tests a Node.js project, computes the next ver
 ## Prerequisites
 
 - A Node.js project with a `package.json`, `test` script, and `build` script
-- A Git repository with an `origin` remote pointing at `github.com`, using conventional commit messages
+- A Git repository with an `origin` remote pointing at `github.com`, using conventional commit messages. The checkout needs the full history and all tags. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitHub Actions, set [`fetch-depth: 0`](../guide/github-actions.md#run-a-release-pipeline).
 - An npm access token with publish permission on the target package
 - A GitHub token with permission to create releases and comment on pull requests and issues
 - The `git`, `sr` (Semantic Release), `nodejs`, and `gh` (GitHub) plugin references below
@@ -122,7 +122,7 @@ stages:
 - Node.js runs `npm` and needs `filesystem: read-write` to work with the tarball and the temporary npm configuration.
 - GitHub runs `git` to read `origin` and calls `api.github.com` with the configured token. The two GitHub steps need no `sh` or `env` grant.
 
-Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
+Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
 ### Analyze stage
 
@@ -141,7 +141,7 @@ Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#p
 `nodejs.pack` sets the same version again with `--allow-same-version`, then packs the package into a `.tgz`. It returns the path as `packagePath`. `nodejs.push` runs `npm publish` on that tarball.
 
 :::caution[Protect the npm token]
-The plugin writes the token to `.moonlit/npm-push/.npmrc`. The native Unix implementation creates the file with mode `0600`. For the WebAssembly component, the host controls file permissions. Keep the directory private on shared machines. The plugin attempts cleanup after publishing, but a failed cleanup can leave the file behind.
+The plugin writes the token to `.moonlit/npm-push/.npmrc`. The file gets the permissions your umask allows, so other users on the machine may be able to read it. On a shared machine, run Moonlit with `umask 077`. The plugin attempts cleanup after publishing, but a failed cleanup can leave the file behind.
 :::
 
 **npm semver has no build-metadata segment**, so this pipeline uses `nextVersion` everywhere and never `nextFullVersion`: for `nodejs.build`, for `nodejs.pack`, for the Git tag, and for the GitHub release tag.

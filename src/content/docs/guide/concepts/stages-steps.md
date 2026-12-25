@@ -152,7 +152,7 @@ If `notify` fails here, Moonlit logs the error and continues with the next step.
 
 ## Example: Complete Pipeline
 
-Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
+Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. The checkout needs the full history and all tags; without the tags, the run computes `1.0.0` as if it were the first release. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
 
 ```yaml
 name: "Package Release"
@@ -206,7 +206,7 @@ stages:
       run: dotnet.build
       config:
         project: "./src/MyProject.csproj"
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
         configuration: "Release"
 
   publish:
@@ -214,7 +214,7 @@ stages:
       run: dotnet.pack
       config:
         project: "./src/MyProject.csproj"
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
 
     - name: createRelease
       run: gh.create-release

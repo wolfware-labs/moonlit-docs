@@ -10,7 +10,7 @@ A `dotnet.test` stage gates the release on a green test run, and `sr.generate-ch
 ## Prerequisites
 
 - A .NET project you want to package as a NuGet package, plus its test project
-- Git and a checkout with a valid `HEAD` and permission to push to the `origin` remote
+- Git, a checkout with the full history and all tags, and permission to push to the `origin` remote. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitHub Actions, set [`fetch-depth: 0`](../guide/github-actions.md#run-a-release-pipeline).
 - A NuGet API key with push permission on the target feed
 - The `git`, `sr` (Semantic Release), and `dotnet` plugin references below
 
@@ -77,13 +77,13 @@ stages:
       run: dotnet.build
       config:
         project: "./src/MyProject.csproj"
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
         configuration: "Release"
     - name: pack
       run: dotnet.pack
       config:
         project: "./src/MyProject.csproj"
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
 
   release:
     - name: push
@@ -106,7 +106,7 @@ stages:
 - Semantic Release uses the commit data from Git and needs no grants.
 - The .NET plugin runs `dotnet` and needs `filesystem: read-write` for test and package output under `.moonlit/`. The `push` step takes its API key from `nugetApiKey` and its source from `nugetSource`, which defaults to nuget.org.
 
-Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
+Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
 ### Analyze stage
 
@@ -129,6 +129,10 @@ Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#p
 ### Release stage
 
 `dotnet.push` publishes the package to nuget.org with the configured API key. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
+
+:::caution[Protect the NuGet API key]
+The current .NET plugin passes the API key to `dotnet` as an argument, so other users on the host can see it during the push. Use an isolated runner and a short-lived key limited to this package.
+:::
 
 ## Run it
 

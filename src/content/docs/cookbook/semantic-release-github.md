@@ -7,7 +7,7 @@ This pipeline computes a version and changelog from conventional commits, pushes
 
 ## Prerequisites
 
-- A Git repository with an `origin` remote pointing at `github.com`, using [conventional commit](https://www.conventionalcommits.org/) messages
+- A Git repository with an `origin` remote pointing at `github.com`, using [conventional commit](https://www.conventionalcommits.org/) messages. The checkout needs the full history and all tags. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitHub Actions, set [`fetch-depth: 0`](../guide/github-actions.md#run-a-release-pipeline).
 - A GitHub personal access token (or a `GITHUB_TOKEN` from Actions) with permission to create releases and comment on pull requests and issues
 - A Slack bot token with permission to post to the target channel
 - The `git`, `sr` (Semantic Release), `gh` (GitHub), and `slack` plugin references below
@@ -106,7 +106,7 @@ stages:
 - GitHub runs `git` to read `origin` and calls `api.github.com` with the configured token. The two GitHub steps need no `sh` or `env` grant.
 - Slack sends the notification to `slack.com`.
 
-Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
+Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
 ### Analyze stage
 

@@ -7,7 +7,7 @@ This pipeline computes a version and changelog from conventional commits, pushes
 
 ## Prerequisites
 
-- A Git repository with an `origin` remote pointing at `gitlab.com` (or a self-hosted instance), using conventional commit messages
+- A Git repository with an `origin` remote pointing at `gitlab.com` (or a self-hosted instance), using conventional commit messages. The checkout needs the full history and all tags. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitLab CI, set [`GIT_DEPTH: "0"`](#gitlab-ci).
 - A GitLab access token with permission to create releases and comment/label on merge requests and issues
 - The `git`, `sr` (Semantic Release), and `gitlab` plugin references below
 
@@ -97,7 +97,7 @@ stages:
 - Semantic Release uses the commit data from Git and needs no grants.
 - GitLab runs `git` to resolve the project from `origin`, calls the API at `gitlab.com` and needs `filesystem: read-write` to append to `moonlit.env`.
 
-Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
+Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
 ### Analyze stage
 
@@ -130,11 +130,32 @@ export MOONLIT_GITLAB_TOKEN=your_gitlab_token
 moonlit run
 ```
 
-In GitLab CI, name the CI/CD variable `MOONLIT_GITLAB_TOKEN`, mark it masked and protected, and run the release job on a protected branch. GitLab gives a protected variable only to pipelines on protected branches and tags.
-
 :::caution[Use the `MOONLIT_` names]
 A plain `export GITLAB_TOKEN=...` does not fill `$(GITLAB_TOKEN)`. A `.env` file next to `release.yml` takes the plain names, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)).
 :::
+
+### GitLab CI
+
+Run the release in a branch pipeline, on a runner that has `moonlit` and `git` on its `PATH`:
+
+```yaml
+release:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - git checkout -B "$CI_COMMIT_BRANCH"
+    - moonlit run
+```
+
+- `GIT_DEPTH: "0"` fetches the full history of all branches and tags.
+- GitLab checks out a commit on a detached `HEAD`, where `git.push` fails and `git.repo-context` returns `HEAD` as the branch. `git checkout -B` puts the commit on a local branch with the right name.
+- The rule limits the job to the default branch. GitLab does not set `CI_COMMIT_BRANCH` in merge request and tag pipelines, so the job does not run there.
+
+Name the CI/CD variable `MOONLIT_GITLAB_TOKEN`, mark it masked and protected, and keep the default branch protected. GitLab gives a protected variable only to pipelines on protected branches and tags.
+
+`origin` needs credentials that can push. The CI/CD job token cannot push unless a maintainer turns on [Allow Git push requests to the repository](https://docs.gitlab.com/ci/jobs/ci_job_token/#allow-git-push-requests-to-your-project-repository) for the project. A push with the job token starts no pipelines, so pipelines you run for new tags do not start.
 
 - [GitLab Plugin](https://registry.moonlit.rs)
 - [Git Plugin](https://registry.moonlit.rs)

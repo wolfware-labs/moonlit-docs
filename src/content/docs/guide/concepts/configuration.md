@@ -97,7 +97,7 @@ back unchanged.
 
 Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too.
 
-For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match. If the step returns no outputs, both lookups fail and the result is the word `name`. Use `$(output:tag:name:)` for `baseVersion`. The trailing colon gives an empty default so `sr.calculate-version` uses its initial version on the first release.
+For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match. If the step returns no outputs, both lookups fail and the result is the word `name`. Use `$(output:tag:name:)` for `baseVersion`. The trailing colon gives an empty default so `sr.calculate-version` uses its initial version, `1.0.0`, on the first release. A checkout without tags looks the same as a first release, so fetch the full history and all tags before you run a release pipeline.
 
 ```yaml
 config:
@@ -180,7 +180,7 @@ Configuration values are parsed as raw strings and only coerced to a typed value
 
 ## Example: Complete Configuration
 
-Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
+Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. The checkout needs the full history and all tags; without the tags, the run computes `1.0.0` as if it were the first release. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
 
 ```yaml
 name: "Package Release"
@@ -242,13 +242,13 @@ stages:
       run: dotnet.build
       config:
         project: $(vars:projectPath)
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
         configuration: $(args:configuration)
     - name: pack
       run: dotnet.pack
       config:
         project: $(vars:projectPath)
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
 
   release:
     - name: createRelease
