@@ -122,17 +122,6 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
 3. `gh.create-release` publishes the GitHub release for the pushed tag. It tries to comment on each supplied pull request and issue. If one of those requests fails, the plugin logs a warning and continues.
 
-:::caution[If the tag push or the release fails]
-Check whether the tag reached `origin`. Replace `v1.2.3` with the version the run computed:
-
-```bash
-git ls-remote --tags origin v1.2.3
-```
-
-- If it prints the tag, do not run the pipeline again, since it finds no new commits and stops. Create the GitHub release by hand from that tag.
-- If it prints nothing, fix the cause. In the same checkout, delete the local tag with `git tag -d v1.2.3`; a fresh checkout, such as a new CI job, has no tag to delete. Then run the pipeline again.
-:::
-
 ### Notify stage
 
 `slack.send-notification` posts the release URL to `#releases`.
@@ -148,7 +137,9 @@ export MOONLIT_SLACK_TOKEN=your_slack_token
 moonlit run
 ```
 
-In GitHub Actions, set them in the step's `env` under the same `MOONLIT_` names (see [GitHub Actions](../guide/github-actions.md)).
+If a run fails, read [Recover a failed release](./index.md#recover-a-failed-release) before you run the pipeline again.
+
+In GitHub Actions, set both tokens in the step's `env` under the same `MOONLIT_` names (see [GitHub Actions](../guide/github-actions.md)).
 
 :::caution[Use the `MOONLIT_` names]
 A plain `export GITHUB_TOKEN=...` does not fill `$(GITHUB_TOKEN)`. A `.env` file next to `release.yml` takes the plain names, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)).
