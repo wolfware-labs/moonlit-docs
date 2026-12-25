@@ -66,7 +66,7 @@ By default, `moonlit run` looks for `release.yml` in the current directory. Poin
 moonlit run -f ./path/to/release.yml
 ```
 
-Moonlit resolves the `git` plugin, then executes the `repo` step, printing the current branch and remote URL it read from your repository.
+Moonlit runs the `repo` step and reports whether it succeeded. Later steps can read the current branch as `$(output:repo:branch)` and the origin URL as `$(output:repo:remoteUrl)`. The step keeps these values out of the log.
 
 ## Next Steps
 

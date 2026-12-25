@@ -10,7 +10,7 @@ A `dotnet.test` stage gates the release on a green test run, and `sr.generate-ch
 ## Prerequisites
 
 - A .NET project you want to package as a NuGet package, plus its test project
-- A Git repository
+- Git and a checkout with a valid `HEAD` and permission to push to the `origin` remote
 - A NuGet API key with push permission on the target feed
 - The `git`, `sr` (Semantic Release), and `dotnet` plugin references below
 
@@ -65,7 +65,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
         commits: $(output:conventionalCommits:commits)
     - name: changelog
       run: sr.generate-changelog
@@ -102,11 +102,17 @@ stages:
 
 ### Plugins
 
-Three plugins: **Git** (repository context, tagging, pushing), **Semantic Release** (conventional-commit parsing, version calculation, changelog), and **Dotnet** (test, build, pack, push). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all, since it works entirely from the commit data it is given. Dotnet needs `exec: ["dotnet"]` plus `filesystem: read-write`, since `pack` and `test` write their output into a `.moonlit/` directory under the working directory. Plugin-level config sets `nugetApiKey`, used as the fallback source and key for `dotnet.push`. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
+- Git needs `exec: ["git"]` and permission to push to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant.
+- Semantic Release uses the commit data from Git and needs no grants.
+- The .NET plugin runs `dotnet` and needs `filesystem: read-write` for test and package output under `.moonlit/`. The `push` step takes its API key from `nugetApiKey` and its source from `nugetSource`, which defaults to nuget.org.
+
+Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
 
 ### Analyze stage
 
-`git.repo-context`, `git.latest-tag`, and `git.commits` establish the current branch, the last release tag, and the commits since it. `sr.analyze` parses those commits as conventional commits, halting the pipeline (via `haltIf`) when none match.
+`git.repo-context` reads the branch and `origin`. `git.latest-tag` finds the newest version tag with the `v` prefix. `git.commits` lists commits after that tag, or the full history if no tag matches.
+
+`sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
 
 ### Test stage
 
@@ -114,7 +120,7 @@ Three plugins: **Git** (repository context, tagging, pushing), **Semantic Releas
 
 ### Version stage
 
-`sr.calculate-version` computes the next version from the parsed commits and halts cleanly when there's nothing to release. `sr.generate-changelog` groups the same commits into categories such as Features and Bug Fixes, ready for a release notification or a release page.
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. The [empty default](../guide/concepts/configuration.md#default-values) selects the initial version when no tag matches. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
 
 ### Build stage
 
@@ -122,7 +128,7 @@ Three plugins: **Git** (repository context, tagging, pushing), **Semantic Releas
 
 ### Release stage
 
-`dotnet.push` publishes the package to nuget.org (the default `nugetSource`) using the plugin-level `nugetApiKey`. `git.tag` then records the release as a Git tag, and `git.push` pushes the branch and the new tag to `origin`.
+`dotnet.push` publishes the package to nuget.org with the configured API key. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
 
 ## Run it
 

@@ -10,7 +10,7 @@ A full pipeline that installs and tests a Node.js project, computes the next ver
 - A Node.js project with a `package.json`, `test` script, and `build` script
 - A Git repository with an `origin` remote pointing at `github.com`, using conventional commit messages
 - An npm access token with publish permission on the target package
-- A GitHub token with permission to create releases
+- A GitHub token with permission to create releases and comment on pull requests and issues
 - The `git`, `sr` (Semantic Release), `nodejs`, and `gh` (GitHub) plugin references below
 
 ## `release.yml`
@@ -40,9 +40,8 @@ plugins:
     config:
       token: $(GITHUB_TOKEN)
     permissions:
-      network: ["api.github.com", "*.github.com"]
-      exec: ["git", "sh"]
-      env: ["GITHUB_*"]
+      network: ["api.github.com"]
+      exec: ["git"]
 
 stages:
   analyze:
@@ -64,7 +63,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
         commits: $(output:conventionalCommits:commits)
     - name: changelog
       run: sr.generate-changelog
@@ -97,6 +96,12 @@ stages:
       run: gh.related-items
       config:
         commits: $(output:commits:details)
+    - name: gitTag
+      run: git.tag
+      config:
+        tagName: "v$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
     - name: release
       run: gh.create-release
       config:
@@ -106,23 +111,26 @@ stages:
         prerelease: $(output:version:isPrerelease)
         pullRequests: $(output:related:pullRequests)
         issues: $(output:related:issues)
-    - name: gitTag
-      run: git.tag
-      config:
-        tagName: "v$(output:version:nextVersion)"
-    - name: pushTag
-      run: git.push
 ```
 
 ## Walkthrough
 
 ### Plugins
 
-Four plugins: **Git** (repository context, tagging, pushing), **Semantic Release** (conventional-commit parsing, version calculation, changelog), **NodeJs** (install, test, build, pack, push), and **GitHub** (related items, release creation). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all. NodeJs needs `exec: ["npm"]` plus `filesystem: read-write`, since `pack` writes a tarball and `push` writes a scoped `.npmrc` under the working directory. GitHub needs `network: ["api.github.com", "*.github.com"]`, `exec: ["git", "sh"]`, and `env: ["GITHUB_*"]`. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
+- Git needs `exec: ["git"]` and permission to push to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant.
+- Semantic Release uses the commit data from Git and needs no grants.
+- Node.js runs `npm` and needs `filesystem: read-write` to work with the tarball and the temporary npm configuration.
+- GitHub runs `git` to read `origin` and calls `api.github.com` with the configured token. The two GitHub steps need no `sh` or `env` grant.
+
+Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
 
 ### Analyze stage
 
-`git.repo-context`, `git.latest-tag`, and `git.commits` establish the current branch, the last release tag, and the commits since it. `sr.analyze` parses those commits, halting the pipeline when none match. `sr.calculate-version` computes the next version and halts cleanly when there's nothing to release. `sr.generate-changelog` groups the commits into categories.
+`git.repo-context` reads the branch and `origin`. `git.latest-tag` finds the newest version tag with the `v` prefix. `git.commits` lists commits after that tag, or the full history if no tag matches.
+
+`sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
+
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. The [empty default](../guide/concepts/configuration.md#default-values) selects the initial version when no tag matches. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
 
 ### Build stage
 
@@ -130,13 +138,23 @@ Four plugins: **Git** (repository context, tagging, pushing), **Semantic Release
 
 ### Publish stage
 
-`nodejs.pack` bumps the version again (idempotently, `--allow-same-version`) and packs the package into a `.tgz`, emitting `packagePath`. `nodejs.push` publishes that tarball with `npm publish`, using the plugin-level `NPM_TOKEN` written to a scoped, owner-only `.npmrc` that's removed again after the run.
+`nodejs.pack` sets the same version again with `--allow-same-version`, then packs the package into a `.tgz`. It returns the path as `packagePath`. `nodejs.push` runs `npm publish` on that tarball.
+
+:::caution[Protect the npm token]
+The plugin writes the token to `.moonlit/npm-push/.npmrc`. The native Unix implementation creates the file with mode `0600`. For the WebAssembly component, the host controls file permissions. Keep the directory private on shared machines. The plugin attempts cleanup after publishing, but a failed cleanup can leave the file behind.
+:::
 
 **npm semver has no build-metadata segment**, so this pipeline uses `nextVersion` everywhere and never `nextFullVersion`: for `nodejs.build`, for `nodejs.pack`, for the Git tag, and for the GitHub release tag.
 
 ### Release stage
 
-`gh.related-items` looks up the merged pull requests and issues among the analyzed commits. `gh.create-release` creates the GitHub release tagged `v<nextVersion>` and comments on the related items. `git.tag` and `git.push` record and push the Git tag.
+1. `gh.related-items` uses the commit details from `git.commits` to find merged pull requests and the issues they close.
+2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
+3. `gh.create-release` publishes the GitHub release for the pushed tag. It tries to comment on each supplied pull request and issue. If one of those requests fails, the plugin logs a warning and continues.
+
+:::caution[If release creation fails after the push]
+A rerun at the same commit finds no commits after the new tag and stops. Create the GitHub release by hand using the tag you pushed.
+:::
 
 ## Run it
 

@@ -12,20 +12,24 @@ Each plugin is a WebAssembly component that exports one or more middlewares. A p
 ```
 git         → repo-context, latest-tag, commits, tag, push
 sr          → analyze, calculate-version, generate-changelog
-gh          → related-items, create-release, write-variables
+gh          → related-items, create-release, write-variables, commit-files
 ```
 
 There is no separate "middleware type" or base class to implement. A middleware is just a name the plugin recognizes when its `execute` export is called with it, and the plugin's own code decides how to route on that name internally.
 
 ## Invoking a Middleware
 
-A pipeline step names the middleware it runs with `run: pluginName.middlewareName`, split on the *first* `.`:
+A pipeline step names the middleware it runs with `run: pluginName.middlewareName`. Moonlit splits that value on the *first* `.`.
+
+This excerpt assumes that an earlier `repo` step ran `git.repo-context` and that `sr.analyze` stored at least one parsed commit.
 
 ```yaml
 stages:
   analyze:
     - name: tag
       run: git.latest-tag
+      config:
+        prefix: "v"
     - name: version
       run: sr.calculate-version
       config:
@@ -75,7 +79,7 @@ record middleware-result {
 - `warnings` are logged against the step. This is also how a denied capability surfaces (see [Sandboxing](./sandboxing.md)).
 - `output` is a set of key/value pairs the engine flattens into the accumulator under `output:<stepName>:<key>`, where later steps can read them straight away with `$(output:stepName:key)`.
 
-For example, if the step named `tag` runs `git.latest-tag` and the middleware returns `output: [("name", "v1.4.0"), ("sha", "abc123")]`, a later step can read `$(output:tag:name)` and `$(output:tag:sha)`.
+When the `tag` step above matches `v1.4.0`, `$(output:tag:name)` gives `1.4.0` and `$(output:tag:fullName)` keeps the full tag `v1.4.0`. Read the commit SHA with `$(output:tag:commitSha)`. If no tag matches, the step returns no keys. See [Default Values](./configuration.md#default-values) for handling a missing output.
 
 ## Middlewares and the Sandbox
 

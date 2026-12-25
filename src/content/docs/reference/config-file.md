@@ -60,9 +60,8 @@ plugins:
     config:
       token: $(GITHUB_TOKEN)
     permissions:
-      network: ["api.github.com", "*.github.com"]
-      exec: ["git", "sh"]
-      env: ["GITHUB_*"]
+      network: ["api.github.com"]
+      exec: ["git"]
 ```
 
 ### Permissions
@@ -88,7 +87,9 @@ Any other scheme, or a URL with no scheme at all, fails with `Invalid plugin url
 
 ## Stage Properties
 
-`stages` is an ordered map of stage name to an array of steps:
+The `stages` map lists stages in execution order. Each stage name maps to an array of steps.
+
+This outline omits the step settings. To run it, supply a project and version for the build, then a package from `dotnet.pack` and a NuGet API key for the push.
 
 ```yaml
 stages:
@@ -115,6 +116,8 @@ Each step within a stage has:
 | `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
 | `config` | map\<string, any\> | No | Step-level configuration, merged over the accumulated configuration and `$(...)`-substituted at run time. |
 
+This excerpt follows `git.repo-context` (named `repo`), `git.latest-tag` (named `tag`), `git.commits` and an `sr.analyze` step that found at least one commit.
+
 ```yaml
 stages:
   analyze:
@@ -123,7 +126,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
 ```
 
 Every `run:` reference is checked against the loaded plugins before any step executes: an unknown alias fails with `No plugin is declared with the alias '<name>'.`, and a middleware the plugin doesn't export fails with `The plugin does not export a middleware named '<name>'.`
@@ -158,6 +161,10 @@ See [Configuration](../guide/concepts/configuration.md) for the full substitutio
 
 ## Complete Example
 
+Run this example from the tip of the remote default branch. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
+
+Set `MOONLIT_GITHUB_TOKEN` and `MOONLIT_NUGET_API_KEY` on the host for the two publish steps. Use short-lived credentials. [Programs launched by plugins](../guide/concepts/sandboxing.md#programs-a-plugin-runs) run as your user.
+
 ```yaml
 name: "Package Release"
 
@@ -181,13 +188,14 @@ plugins:
     permissions:
       network: ["api.github.com"]
       exec: ["git"]
-      env: ["GITHUB_*"]
 
   - name: sr
     url: "oci://registry.moonlit.rs/wolfware/semantic-release:1.0.0"
 
   - name: dotnet
     url: "oci://registry.moonlit.rs/wolfware/dotnet:1.0.0"
+    config:
+      nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
       filesystem: read-write
@@ -212,7 +220,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
     - name: changelog
       run: sr.generate-changelog
 

@@ -95,7 +95,9 @@ back unchanged.
 
 ### Default Values
 
-`$(NAME:default)` provides a fallback: Moonlit first tries to resolve the whole inner text as a path (so `$(output:tag:name)` still resolves `output:tag:name` rather than treating `name` as a default). Only if that fails does it split on the *last* `:`, treat the left side as the path, and use the right side as a literal default:
+Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too.
+
+For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match. If the step returns no outputs, both lookups fail and the result is the word `name`. Use `$(output:tag:name:)` for `baseVersion`. The trailing colon gives an empty default so `sr.calculate-version` uses its initial version on the first release.
 
 ```yaml
 config:
@@ -178,6 +180,8 @@ Configuration values are parsed as raw strings and only coerced to a typed value
 
 ## Example: Complete Configuration
 
+Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
+
 ```yaml
 name: "Package Release"
 
@@ -229,7 +233,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
     - name: changelog
       run: sr.generate-changelog
 

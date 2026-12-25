@@ -3,7 +3,7 @@ title: GitLab Release
 description: A complete Moonlit pipeline that computes the next version and changelog from conventional commits, tags it in Git, and publishes a GitLab release
 ---
 
-A full pipeline that parses conventional commits, computes the next version and changelog, tags the release in Git, and publishes a GitLab release that comments on and labels the related merge requests and issues.
+This pipeline computes a version and changelog from conventional commits, pushes a Git tag and publishes a GitLab release. It then tries to comment on and label the related merge requests and issues.
 
 ## Prerequisites
 
@@ -54,7 +54,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
         commits: $(output:conventionalCommits:commits)
     - name: changelog
       run: sr.generate-changelog
@@ -66,6 +66,12 @@ stages:
       run: gitlab.related-items
       config:
         commits: $(output:commits:details)
+    - name: gitTag
+      run: git.tag
+      config:
+        tagName: "v$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
     - name: release
       run: gitlab.create-release
       config:
@@ -81,27 +87,36 @@ stages:
       config:
         output:
           RELEASE_URL: $(output:release:url)
-    - name: gitTag
-      run: git.tag
-      config:
-        tagName: "v$(output:version:nextVersion)"
-    - name: pushTag
-      run: git.push
 ```
 
 ## Walkthrough
 
 ### Plugins
 
-Three plugins: **Git** (repository context, tagging, pushing), **Semantic Release** (conventional-commit parsing, version calculation, changelog), and **GitLab** (related items, release creation, variable export). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all. GitLab needs `network: ["gitlab.com"]` for the REST API, `exec: ["git"]` because `related-items` and `create-release` resolve the project via `git remote get-url origin`, and `filesystem: read-write` because `write-variables` appends directly to a file in the working directory. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
+- Git needs `exec: ["git"]` and permission to push to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant.
+- Semantic Release uses the commit data from Git and needs no grants.
+- GitLab runs `git` to resolve the project from `origin`, calls the API at `gitlab.com` and needs `filesystem: read-write` to append to `moonlit.env`.
+
+Programs the plugins launch [run as your user](../guide/concepts/sandboxing.md#programs-a-plugin-runs). The plugin's network and filesystem limits do not restrict those programs.
 
 ### Analyze stage
 
-`git.repo-context`, `git.latest-tag`, and `git.commits` establish the current branch, the last release tag, and the commits since it. `sr.analyze` parses those commits, halting the pipeline when none match. `sr.calculate-version` computes the next version and halts cleanly when there's nothing to release. `sr.generate-changelog` groups the commits into categories.
+`git.repo-context` reads the branch and `origin`. `git.latest-tag` finds the newest version tag with the `v` prefix. `git.commits` lists commits after that tag, or the full history if no tag matches.
+
+`sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
+
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. The [empty default](../guide/concepts/configuration.md#default-values) selects the initial version when no tag matches. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
 
 ### Release stage
 
-`gitlab.related-items` looks up the merged merge requests (and the issues they close) among the analyzed commits, emitting `mrs`. `gitlab.create-release` creates the GitLab release tagged `v<nextVersion>`, applies the `released` label to every related merge request and issue, and comments on each. `gitlab.write-variables` appends `RELEASE_URL` to a `moonlit.env` file in the working directory. Hand that file to GitLab CI's `artifacts:reports:dotenv` to expose it to later jobs. `git.tag` and `git.push` record and push the Git tag.
+1. `gitlab.related-items` matches the SHAs from `git.commits` against merge and squash commits, then looks up the issues those merge requests close.
+2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
+3. `gitlab.create-release` publishes the GitLab release for the pushed tag. For each supplied merge request and issue, it tries to post a comment and add the `released` label. If one of those requests fails, the plugin logs a warning and continues.
+4. `gitlab.write-variables` appends `RELEASE_URL` to `moonlit.env`. Use that file with GitLab CI's `artifacts:reports:dotenv` to pass the URL to later jobs.
+
+:::caution[If release creation fails after the push]
+A rerun at the same commit finds no commits after the new tag and stops. Create the GitLab release by hand using the tag you pushed.
+:::
 
 GitLab uses `mrs` (merge requests) where GitHub uses `pullRequests`; each related item's `iid` also accepts `number`, so pipelines written against the GitHub plugin's `{number}` shape carry over unchanged. Against a self-hosted GitLab instance, set the `gitlab` plugin's `baseUrl` config and add its host to `network` alongside (or instead of) `gitlab.com`.
 

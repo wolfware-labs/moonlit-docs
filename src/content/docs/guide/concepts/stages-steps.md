@@ -52,6 +52,7 @@ stages:
       run: dotnet.build
       config:
         project: "./src/MyProject.csproj"
+        version: "1.2.3"
 ```
 
 Each step has:
@@ -85,7 +86,9 @@ For each step, in order, the engine:
 
 ### Step Output
 
-A step's outputs are added to the pipeline's accumulated configuration and can be read by later steps with the `$(output:stepName:propertyName)` syntax:
+Later steps can read a previous step's outputs with `$(output:stepName:propertyName)`.
+
+This excerpt assumes an earlier `sr.analyze` step stored at least one parsed commit.
 
 ```yaml
 stages:
@@ -118,14 +121,16 @@ Use `condition` to make a step's execution depend on an expression:
 
 ### Stopping Pipeline Execution
 
-Use `haltIf` to stop the pipeline cleanly after a step completes, without treating it as a failure:
+Use `haltIf` to stop the pipeline successfully after a step completes.
+
+This step follows a `tag` step that runs `git.latest-tag`, a `git.commits` step and an `sr.analyze` step with a nonempty result.
 
 ```yaml
 - name: version
   run: sr.calculate-version
   haltIf: "!output.version.hasNewVersion"
   config:
-    baseVersion: $(output:tag:name)
+    baseVersion: $(output:tag:name:)
 ```
 
 The pipeline halts after `version` when the commits since the last tag do not call for a new release. A halted pipeline is reported as successful.
@@ -146,6 +151,8 @@ By default, a failing step stops the pipeline. Set `continueOnError: true` to lo
 If `notify` fails here, Moonlit logs the error and continues with the next step.
 
 ## Example: Complete Pipeline
+
+Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
 
 ```yaml
 name: "Package Release"
@@ -176,17 +183,21 @@ stages:
       run: git.repo-context
     - name: tag
       run: git.latest-tag
+      config:
+        prefix: "v"
     - name: commits
       run: git.commits
     - name: conventionalCommits
       run: sr.analyze
+      haltIf: output.conventionalCommits.commitCount == 0
       config:
         commits: $(output:commits:details)
     - name: version
       run: sr.calculate-version
+      haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
     - name: changelog
       run: sr.generate-changelog
 

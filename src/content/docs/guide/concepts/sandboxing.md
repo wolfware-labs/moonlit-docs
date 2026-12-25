@@ -38,14 +38,11 @@ wrote down, key by key.
 ## The Four Capability Keys
 
 ```yaml
-plugins:
-  - name: gh
-    url: "oci://registry.moonlit.rs/wolfware/github:1.0.0"
-    permissions:
-      network: ["api.github.com"]        # allowed hosts for wasi:http
-      exec: []                           # allowed programs for moonlit:plugin/process
-      env: ["GITHUB_*"]                  # env var glob patterns readable by the plugin
-      filesystem: read-write             # none | read-only | read-write (of the working dir)
+permissions:
+  network: ["api.github.com"]   # allowed HTTP hosts
+  exec: []                      # allowed programs
+  env: ["GITHUB_*"]             # example of a variable name pattern
+  filesystem: read-write        # none | read-only | read-write
 ```
 
 `network` lists allowed hostnames. The engine wraps `wasi:http/outgoing-handler` with a host-side
@@ -172,8 +169,7 @@ names what crossed it. The later ones are not listed, and the call fails.
 
 ## A Realistic Example
 
-A pipeline that tags a release, pushes it to GitHub, and runs `dotnet pack` needs these grants and
-nothing more:
+This example lets Git push over SSH using an agent, GitHub create a release and .NET pack a project.
 
 ```yaml
 plugins:
@@ -188,9 +184,8 @@ plugins:
     config:
       token: $(GITHUB_TOKEN)
     permissions:
-      network: ["api.github.com", "uploads.github.com"]
+      network: ["api.github.com"]
       exec: ["git"]
-      env: ["GITHUB_*"]
 
   - name: dotnet
     url: "oci://registry.moonlit.rs/wolfware/dotnet:1.0.0"
@@ -204,9 +199,9 @@ plugins:
 environment plus that variable, independent of the plugin's own WASI preopen, so the plugin itself
 gets no filesystem grant. The process still runs with your access.
 
-`gh` can reach GitHub's API and upload hosts, read `GITHUB_`-prefixed environment variables, and
-spawn `git` to resolve the repository from the `origin` remote. It has no filesystem access of its
-own.
+The `gh` plugin can call `api.github.com` using the token in its configuration and run `git` to read
+the `origin` remote. The plugin has no direct filesystem access. The Git process can still read files
+as your user.
 
 `dotnet` can run the `dotnet` CLI and read and write the working directory, with no network access
 and no environment variables of its own. The `dotnet` process it starts is an ordinary process: it can

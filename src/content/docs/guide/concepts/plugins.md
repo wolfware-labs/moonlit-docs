@@ -51,6 +51,8 @@ Plugins go in the `plugins` section of your pipeline configuration:
 plugins:
   - name: git
     url: "oci://registry.moonlit.rs/wolfware/git:1.0.0"
+    permissions:
+      exec: ["git"]
   - name: gh
     url: "oci://registry.moonlit.rs/wolfware/github:1.0.0"
     config:
@@ -100,14 +102,11 @@ no network, no subprocess execution, no environment variables, and no filesystem
 and you grant exactly the keys you name; anything you leave out stays denied.
 
 ```yaml
-plugins:
-  - name: gh
-    url: "oci://registry.moonlit.rs/wolfware/github:1.0.0"
-    permissions:
-      network: ["api.github.com"]   # allowed hosts for outbound HTTP
-      exec: []                      # allowed programs for subprocess execution
-      env: ["GITHUB_*"]             # env var glob patterns readable by the plugin
-      filesystem: read-write        # none | read-only | read-write of the working directory
+permissions:
+  network: ["api.github.com"]   # allowed HTTP hosts
+  exec: []                      # allowed programs
+  env: ["GITHUB_*"]             # example of a variable name pattern
+  filesystem: read-write        # none | read-only | read-write
 ```
 
 If the block is present but `filesystem` is missing, it defaults to `none`. A key the block does not
