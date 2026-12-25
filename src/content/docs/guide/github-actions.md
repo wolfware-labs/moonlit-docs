@@ -95,7 +95,9 @@ jobs:
 :::caution[Why the job skips pull requests from forks]
 `moonlit validate` runs the plugins named in the pull request's release file with the permissions that file grants, and any program `exec` allows runs with [the job's own access](./concepts/sandboxing.md#programs-a-plugin-runs). Anyone who can open a pull request from a fork chooses what that file says, so the `if` condition runs the job only for branches in your own repository. GitHub reports a skipped job as successful, so a fork's pull request shows a passing `validate` check although nothing was validated.
 
-Review the release file in a fork's pull request before you run it anywhere. Take extra care with self-hosted runners, where a program can reach whatever the machine can and leave changes behind for later jobs.
+The condition does not stop a fork that edits the workflow as well, because a `pull_request` run uses the workflow file from the pull request's merge commit. In a public repository, open **Settings > Actions > General** and, under [**Approval for running fork pull request workflows from contributors**](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#controlling-changes-from-forks-to-workflows-in-public-repositories), select **Require approval for all external contributors**. Before you approve a run, or run the release file anywhere else, review that file and every change under `.github/workflows/`.
+
+Keep self-hosted runners off public repositories. A program on one can reach whatever the machine can and leave changes behind for later jobs.
 :::
 
 ## Private plugins
