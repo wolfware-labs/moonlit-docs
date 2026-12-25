@@ -82,14 +82,21 @@ permissions:
 
 jobs:
   validate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: wolfware-labs/setup-moonlit@v1
       - run: moonlit validate
 ```
 
-`moonlit validate` loads the plugins named in the pull request's release file with the permissions that file grants, and any program `exec` allows runs with [the job's own access](./concepts/sandboxing.md#programs-a-plugin-runs).
+:::caution[Why the job skips pull requests from forks]
+`moonlit validate` runs the plugins named in the pull request's release file with the permissions that file grants, and any program `exec` allows runs with [the job's own access](./concepts/sandboxing.md#programs-a-plugin-runs). Anyone who can open a pull request from a fork chooses what that file says, so the `if` condition runs the job only for branches in your own repository. GitHub reports a skipped job as successful, so a fork's pull request shows a passing `validate` check although nothing was validated.
+
+Review the release file in a fork's pull request before you run it anywhere. Take extra care with self-hosted runners, where a program can reach whatever the machine can and leave changes behind for later jobs.
+:::
 
 ## Private plugins
 
