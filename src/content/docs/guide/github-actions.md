@@ -89,6 +89,8 @@ jobs:
       - run: moonlit validate
 ```
 
+`moonlit validate` loads the plugins named in the pull request's release file with the permissions that file grants, and any program `exec` allows runs with [the job's own access](./concepts/sandboxing.md#programs-a-plugin-runs).
+
 ## Private plugins
 
 The action does not log in to a registry. Add a step; with no host argument, `moonlit login` targets `registry.moonlit.rs`:

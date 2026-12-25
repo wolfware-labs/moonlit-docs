@@ -9,11 +9,19 @@ Moonlit plugins are **WebAssembly components**, built for WASI Preview 2 and the
 
 - A Rust toolchain with the `wasm32-wasip2` target installed (`rustup target add wasm32-wasip2`)
 - The `moonlit` CLI
+- Git, to check out the PDK source
 
 ## Scaffold a New Plugin
 
+:::caution[Moonlit 6.0.1 needs the PDK source]
+Moonlit 6.0.1 accepts plugins built for `moonlit:plugin@0.4.0`. The `moonlit-pdk` versions on crates.io, up to 0.2.0, target `moonlit:plugin@0.3.0`, and `moonlit plugin new` in 6.0.1 asks for 0.1.0 by default. A plugin built with them compiles, but `moonlit plugin inspect` and `moonlit plugin publish` refuse it with exit code 2, and a pipeline that uses it fails to load with exit code 3.
+
+Until `moonlit-pdk` 0.3.0 is published, check out the source of the Moonlit release and pass its `crates/pdk` folder with `--pdk-path`, as the commands below do.
+:::
+
 ```bash
-moonlit plugin new my-plugin
+git clone --depth 1 --branch moonlit-v6.0.1 https://github.com/wolfware-labs/moonlit
+moonlit plugin new my-plugin --pdk-path "$PWD/moonlit/crates/pdk"
 ```
 
 On a TTY this prompts for a namespace (defaults to your `git config user.name`), a one-line description, and a license, offering `MIT OR Apache-2.0` (the default), `Apache-2.0`, `MIT`, and `Elastic-2.0`. All three can also be passed as flags for non-interactive use:
@@ -22,10 +30,11 @@ On a TTY this prompts for a namespace (defaults to your `git config user.name`),
 moonlit plugin new my-plugin \
   --namespace acme \
   --description "Does things" \
-  --license "MIT OR Apache-2.0"
+  --license "MIT OR Apache-2.0" \
+  --pdk-path "$PWD/moonlit/crates/pdk"
 ```
 
-Pass `--pdk-path <path>` to depend on a local checkout of the PDK instead of the crates.io release, when developing the two together.
+Pass an absolute path to `--pdk-path`. The scaffold writes it to `Cargo.toml` as given, and Cargo resolves a relative path from the new crate's folder. Keep the checkout, since every build of the plugin reads it. The flag is also useful when you develop the PDK and a plugin together.
 
 The scaffold creates:
 

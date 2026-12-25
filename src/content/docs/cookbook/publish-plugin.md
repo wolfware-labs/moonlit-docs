@@ -9,14 +9,21 @@ A step-by-step CLI workflow that scaffolds a Rust plugin crate, builds it into a
 
 - A Rust toolchain
 - The WASI Preview 2 target: `rustup target add wasm32-wasip2`
+- Git, to check out the PDK source
 - An OCI registry you can push to (e.g. `ghcr.io`) and credentials for it
 
 ## 1. Scaffold
 
-Scaffolding is optional, since you can start from an existing crate instead, but it is the fastest way to get a working plugin skeleton:
+Scaffolding is optional, since you can start from an existing crate instead, but it is the fastest way to get a working plugin skeleton.
+
+:::caution[Moonlit 6.0.1 needs the PDK source]
+The published `moonlit-pdk` versions target an older contract than Moonlit 6.0.1 accepts. Until 0.3.0 is published, the scaffold has to use the PDK source from the release tag. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) has the details.
+:::
 
 ```bash
-moonlit plugin new my-plugin --namespace acme --license "MIT OR Apache-2.0"
+git clone --depth 1 --branch moonlit-v6.0.1 https://github.com/wolfware-labs/moonlit
+moonlit plugin new my-plugin --namespace acme --license "MIT OR Apache-2.0" \
+  --pdk-path "$PWD/moonlit/crates/pdk"
 cd my-plugin
 ```
 

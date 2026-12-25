@@ -35,7 +35,7 @@ and outgoing HTTP is linked at run time instead. Plugin authors never target it.
 | `0.3.0` | Middleware config was split into a typed input and a typed output: `middleware-info` now carries `input-schema` and `output-schema`. |
 | `0.4.0` | Plugins declare permissions in `plugin-metadata` through `describe`. `init` returns no metadata on success. |
 
-Moonlit 6.0.1 supports `moonlit:plugin@0.4.0`. Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin code. An older or unknown contract gives exit code 2. Rebuild the plugin for the supported contract. A pipeline containing an incompatible component fails to load with exit code 3.
+Moonlit 6.0.1 supports `moonlit:plugin@0.4.0`. Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin code. An older or unknown contract gives exit code 2. [Rebuild the plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for the supported contract. A pipeline containing an incompatible component fails to load with exit code 3.
 
 ## The JSON boundary
 

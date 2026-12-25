@@ -39,7 +39,7 @@ moonlit run [-f|--file-path <path>] [-s|--stages <name>]... [-a|--arg <key=value
 | `-a`, `--arg <key=value>` | Set a pipeline argument, overriding the same key under the YAML's `arguments:` section. Repeatable. Split on the first `=`, so the value may itself contain `=`. An entry without an `=`, or with an empty key, is rejected at argument-parsing time with `expected key=value, got '<value>'`. |
 | `--offline` | Fail on a plugin cache miss instead of pulling from the network. |
 | `--step-timeout <duration>` | Per-step timeout, for example `300s` or `1m30s` ([humantime](https://docs.rs/humantime) syntax). No timeout by default. A step that exceeds it aborts the whole run, regardless of `continueOnError`, because the plugin's instance cannot be reused after being interrupted. |
-| `--dry-run` | Load and validate the pipeline, resolving plugins and verifying middleware references, without executing any step. |
+| `--dry-run` | Load and validate the pipeline, resolving plugins and verifying middleware references, without executing any step. It runs the same plugin code as [`moonlit validate`](#moonlit-validate). |
 
 Examples:
 
@@ -57,6 +57,8 @@ moonlit run -a configuration=Release --step-timeout 5m
 ## `moonlit validate`
 
 Loads the pipeline as `moonlit run --dry-run` does. Moonlit resolves the plugins, runs their `describe`, `init` and `list-middlewares` exports and verifies each `run:` reference. It skips step execution and prints a confirmation to stderr on success.
+
+This plugin code runs with the permissions the release file grants, including any programs `exec` allows, and those programs run with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs). Review the file's plugins and permissions before you run `moonlit validate` or `moonlit run --dry-run`.
 
 ```text
 moonlit validate [-f|--file-path <path>]
@@ -116,7 +118,7 @@ moonlit add acme/greeting --name hello
 Moonlit shows the permissions the plugin requests, asks which optional ones to grant, then shows the file changes for confirmation. If stdin is not a terminal, `add` requires `--yes` even when the plugin requests no permissions. With `--yes` alone it skips all optional grants.
 
 :::caution[What runs before you approve a change]
-`add`, `update` and `doctor` can fetch and cache a component before asking to edit the file. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
+`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
 :::
 
 ## `moonlit update`
@@ -140,7 +142,7 @@ moonlit update hello
 
 As with [`add`](#moonlit-add), Moonlit runs the candidate's metadata exports with no grants before asking for consent. It writes new version tags and keeps existing grants. Moonlit prompts once per plugin that needs new required permissions. You can decline one update and still apply others.
 
-Without a terminal, Moonlit can write version changes without `--yes`. If any update needs a new grant, it refuses the entire edit unless you pass `--yes`.
+Moonlit writes updates that need no new grants without asking, with or without a terminal. Without a terminal, if any update needs a new grant, it refuses the entire edit unless you pass `--yes`.
 
 ## `moonlit doctor`
 
@@ -179,7 +181,7 @@ moonlit plugin new <name> [--namespace <org>] [--description <text>] [--license 
 | `--namespace <org>` | Publish namespace. On a TTY, prompted with your `git config user.name` (or `my-org`) as the default; used as-is without a prompt when passed. |
 | `--description <text>` | One-line description in `moonlit-plugin.toml`. Prompted on a TTY and empty by default. |
 | `--license <spdx-id>` | SPDX license expression. On a TTY, a menu offers `MIT OR Apache-2.0` (recommended), `Apache-2.0`, `MIT`, and `Elastic-2.0`; any expression can be passed directly. Defaults to `MIT OR Apache-2.0`. |
-| `--pdk-path <path>` | Emit a local `path = ...` dependency on `moonlit-pdk` instead of a published crates.io version, for developing the PDK and a plugin together. |
+| `--pdk-path <path>` | Emit a local `path = ...` dependency on `moonlit-pdk` instead of a published crates.io version, for developing the PDK and a plugin together. Use an absolute path. Moonlit 6.0.1 [needs this flag](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) until `moonlit-pdk` 0.3.0 is published. |
 
 Interactive prompts only appear when both stdin and stderr are a TTY; otherwise every unset flag falls back to its default.
 

@@ -25,7 +25,7 @@ All four commands return 0 on success, including a search with no matches. Inval
 
 | Command | Other exit codes |
 |---|---|
-| `search` | 2 for an invalid registry address. 3 if the registry query fails. |
+| `search` | 2 for a plain `http://` registry address that is not on this machine. 3 if the address is malformed, the registry cannot be reached or the query fails. |
 | `add` | 1 if you decline. 2 for a duplicate entry or a missing `--yes` without a terminal. 3 if a registry lookup, download or component check fails. |
 | `update` | 1 if you decline an update or a plugin check fails. Other updates can still apply. 2 for an unknown name or invalid target. 3 if the registry is unreachable or the network fails during a download. |
 | `doctor` | 1 if you decline a repair or problems remain, even if other fixes succeed. 3 if Moonlit cannot reach the registry to check or plan repairs. |
@@ -121,7 +121,7 @@ If a plugin asks for required permissions the file doesn't grant, `run` and `val
 
 **Symptom**: The plugin-resolution phase reports `failed to load plugin '<name>': ...` and the run stops with exit code `3`. The message says why: the plugin couldn't be pulled (`plugin not found`, `network error while resolving plugin`), its content digest didn't match, authentication failed (`authentication failed for registry`), the artifact isn't a Moonlit plugin (`not a Moonlit/wasm plugin artifact`), it failed to instantiate, or its `init` rejected the plugin-level `config:` (for example `GitHub token is not configured.`).
 
-A plugin built for a different contract also causes exit 3. Moonlit reports the mismatched plugins before it instantiates them. Choose compatible versions or rebuild the components for `moonlit:plugin@0.4.0`.
+A plugin built for a different contract also causes exit 3. Moonlit reports the mismatched plugins before it instantiates them. Choose compatible versions or [rebuild the components](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for `moonlit:plugin@0.4.0`.
 
 **Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, a cache miss is reported as `offline: no cached plugin for <ref>` instead of attempting a pull.
 
