@@ -18,6 +18,8 @@ Practical, end-to-end `release.yml` recipes for common release workflows. Each r
 
 Running the pipeline again after a failure is not always safe. Once a tag exists for the commit, locally or on `origin`, a rerun finds no new commits and stops with success, although the release is unfinished. Once a package version is published, a rerun that computes the same version cannot publish it again.
 
+If the run stopped before it computed a version, it released nothing: fix the cause and run the pipeline again.
+
 Whichever step failed, answer these questions in order. Replace `v1.2.3` with the version the failed run computed, and `<commit>` with the commit it ran on.
 
 1. Is the tag on `origin`?
