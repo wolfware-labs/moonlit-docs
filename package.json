@@ -24,7 +24,7 @@
   "devDependencies": {
     "@types/node": "^24.0.13",
     "semantic-release": "25.0.9",
-    "typescript": "^5.8.3"
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "svgo": {
