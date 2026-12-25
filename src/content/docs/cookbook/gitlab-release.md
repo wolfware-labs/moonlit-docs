@@ -114,8 +114,15 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 3. `gitlab.create-release` publishes the GitLab release for the pushed tag. For each supplied merge request and issue, it tries to post a comment and add the `released` label. If one of those requests fails, the plugin logs a warning and continues.
 4. `gitlab.write-variables` appends `RELEASE_URL` to `moonlit.env`. Use that file with GitLab CI's `artifacts:reports:dotenv` to pass the URL to later jobs.
 
-:::caution[If release creation fails after the push]
-A rerun at the same commit finds no commits after the new tag and stops. Create the GitLab release by hand using the tag you pushed.
+:::caution[If the tag push or the release fails]
+Check whether the tag reached `origin`. Replace `v1.2.3` with the version the run computed:
+
+```bash
+git ls-remote --tags origin v1.2.3
+```
+
+- If it prints the tag, do not run the pipeline again, since it finds no new commits and stops. Create the GitLab release by hand from that tag.
+- If it prints nothing, fix the cause. In the same checkout, delete the local tag with `git tag -d v1.2.3`; a fresh checkout, such as a new CI job, has no tag to delete. Then run the pipeline again.
 :::
 
 GitLab uses `mrs` (merge requests) where GitHub uses `pullRequests`; each related item's `iid` also accepts `number`, so pipelines written against the GitHub plugin's `{number}` shape carry over unchanged. Against a self-hosted GitLab instance, set the `gitlab` plugin's `baseUrl` config and add its host to `network` alongside (or instead of) `gitlab.com`.

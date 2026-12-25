@@ -139,6 +139,17 @@ docker -H <host> compose -f ./docker-compose.yml up -d --pull always
 
 `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline. This stage comes last, so after a failed deploy you can run the pipeline again at the same commit.
 
+:::caution[If the tag push fails]
+Check whether the tag reached `origin`. Replace `v1.2.3` with the version the run computed:
+
+```bash
+git ls-remote --tags origin v1.2.3
+```
+
+- If it prints the tag, the release is complete.
+- If it prints nothing, fix the cause. In the same checkout, delete the local tag with `git tag -d v1.2.3`; a fresh checkout, such as a new CI job, has no tag to delete. Then run the pipeline again. The rerun pushes and deploys the same version.
+:::
+
 Run this pipeline with `main` checked out. A run on another branch still pushes the image but does not deploy or tag it, so a later run can push the same version again. On a detached `HEAD`, as in some CI checkouts, `git.repo-context` returns `HEAD` as the branch, so the run also pushes the image and skips the deploy and the tag.
 
 ## Run it

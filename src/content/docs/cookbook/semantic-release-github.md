@@ -122,8 +122,15 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
 3. `gh.create-release` publishes the GitHub release for the pushed tag. It tries to comment on each supplied pull request and issue. If one of those requests fails, the plugin logs a warning and continues.
 
-:::caution[If release creation fails after the push]
-A rerun at the same commit finds no commits after the new tag and stops. Create the GitHub release by hand using the tag you pushed.
+:::caution[If the tag push or the release fails]
+Check whether the tag reached `origin`. Replace `v1.2.3` with the version the run computed:
+
+```bash
+git ls-remote --tags origin v1.2.3
+```
+
+- If it prints the tag, do not run the pipeline again, since it finds no new commits and stops. Create the GitHub release by hand from that tag.
+- If it prints nothing, fix the cause. In the same checkout, delete the local tag with `git tag -d v1.2.3`; a fresh checkout, such as a new CI job, has no tag to delete. Then run the pipeline again.
 :::
 
 ### Notify stage

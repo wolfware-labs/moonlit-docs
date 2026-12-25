@@ -134,6 +134,17 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 The current .NET plugin passes the API key to `dotnet` as an argument, so other users on the host can see it during the push. Use an isolated runner and a short-lived key limited to this package.
 :::
 
+:::caution[If the tag push fails]
+Check whether the tag reached `origin`. Replace `v1.2.3` with the version the run computed:
+
+```bash
+git ls-remote --tags origin v1.2.3
+```
+
+- If it prints the tag, the release is complete.
+- If it prints nothing, do not run the pipeline again, since the package is already published. Fix the cause and run `git push origin v1.2.3`. In a fresh checkout, such as a new CI job, first create the tag on the commit the failed run released: `git tag v1.2.3 <commit>`.
+:::
+
 ## Run it
 
 ```bash
