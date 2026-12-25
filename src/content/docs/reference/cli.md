@@ -181,7 +181,7 @@ moonlit plugin new <name> [--namespace <org>] [--description <text>] [--license 
 | `--namespace <org>` | Publish namespace. On a TTY, prompted with your `git config user.name` (or `my-org`) as the default; used as-is without a prompt when passed. |
 | `--description <text>` | One-line description in `moonlit-plugin.toml`. Prompted on a TTY and empty by default. |
 | `--license <spdx-id>` | SPDX license expression. On a TTY, a menu offers `MIT OR Apache-2.0` (recommended), `Apache-2.0`, `MIT`, and `Elastic-2.0`; any expression can be passed directly. Defaults to `MIT OR Apache-2.0`. |
-| `--pdk-path <path>` | Emit a local `path = ...` dependency on `moonlit-pdk` instead of a published crates.io version, for developing the PDK and a plugin together. Use an absolute path. Moonlit 6.0.1 [needs this flag](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) until `moonlit-pdk` 0.3.0 is published. |
+| `--pdk-path <path>` | Emit a local `path = ...` dependency on `moonlit-pdk` instead of a published crates.io version, for developing the PDK and a plugin together. Use an absolute path. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) says when you need it. |
 
 Interactive prompts only appear when both stdin and stderr are a TTY; otherwise every unset flag falls back to its default.
 

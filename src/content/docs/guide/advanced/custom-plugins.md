@@ -14,9 +14,9 @@ Moonlit plugins are **WebAssembly components**, built for WASI Preview 2 and the
 ## Scaffold a New Plugin
 
 :::caution[Moonlit 6.0.1 needs the PDK source]
-Moonlit 6.0.1 accepts plugins built for `moonlit:plugin@0.4.0`. The `moonlit-pdk` versions on crates.io, up to 0.2.0, target `moonlit:plugin@0.3.0`, and `moonlit plugin new` in 6.0.1 asks for 0.1.0 by default. A plugin built with them compiles, but `moonlit plugin inspect` and `moonlit plugin publish` refuse it with exit code 2, and a pipeline that uses it fails to load with exit code 3.
+Moonlit 6.0.1 accepts only plugins built for `moonlit:plugin@0.4.0`. Without `--pdk-path`, its `moonlit plugin new` always writes `moonlit-pdk` 0.1.0 to `Cargo.toml`, whatever newer versions are on crates.io. That version targets `moonlit:plugin@0.3.0`, and so does 0.2.0. A plugin built with either compiles, but `moonlit plugin inspect` and `moonlit plugin publish` refuse it with exit code 2, and a pipeline that uses it fails to load with exit code 3.
 
-Until `moonlit-pdk` 0.3.0 is published, check out the source of the Moonlit release and pass its `crates/pdk` folder with `--pdk-path`, as the commands below do.
+With Moonlit 6.0.1, check out the source of that release and pass its `crates/pdk` folder with `--pdk-path`, as the commands below do.
 :::
 
 ```bash

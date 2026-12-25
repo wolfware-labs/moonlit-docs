@@ -27,10 +27,9 @@ wraps `cargo build --target wasm32-wasip2` and verifies the output is a componen
 wasm module). Alongside `moonlit-pdk`, a plugin crate needs `serde` (with the `derive` feature),
 `serde_json`, and `schemars = "1"`; `moonlit plugin new` scaffolds all of this.
 
-Both crates follow semantic versioning and are versioned independently. Published versions up to
-0.2.0 target `moonlit:plugin@0.3.0`. Moonlit 6.0.1 accepts only `moonlit:plugin@0.4.0`, so for now build
-against the PDK source as [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin)
-shows.
+Both crates follow semantic versioning and are versioned independently. A plugin has to
+target the contract your CLI accepts. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin)
+says which PDK to build against.
 
 ## The `moonlit_plugin!` macro
 
