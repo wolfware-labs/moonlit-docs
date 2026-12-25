@@ -1,10 +1,10 @@
 ---
 title: WIT Contract
-description: "The moonlit:plugin@0.3.0 WIT world: the types, host imports, and plugin exports that make up the ABI every Moonlit plugin component targets"
+description: "The moonlit:plugin@0.4.0 WIT types, permission requests, host imports and plugin exports used by Moonlit"
 ---
 
 Every Moonlit plugin is a WebAssembly component targeting the `plugin` world defined by the
-[WIT](https://component-model.bytecodealliance.org/design/wit.html) package `moonlit:plugin@0.3.0`.
+[WIT](https://component-model.bytecodealliance.org/design/wit.html) package `moonlit:plugin@0.4.0`.
 WIT (the WebAssembly Interface Type language) describes this contract once, in a format both the
 engine (the host) and the Rust plugin development kit (the guest) compile against, so the two
 sides can never drift without a build failure. This page is the reference for that contract: the
@@ -20,7 +20,7 @@ for example from a non-Rust language with its own component tooling.
 
 The canonical file is `crates/pdk/wit/moonlit-plugin.wit` in the Moonlit source tree, and the
 engine generates its host-side bindings from that same folder. Every plugin component targets the
-`plugin` world of package `moonlit:plugin@0.3.0`.
+`plugin` world of package `moonlit:plugin@0.4.0`.
 
 The folder also holds a `plugin-host` world (`crates/pdk/wit/host.wit`) that is identical to
 `plugin` minus the `wasi:http` import; it exists only so the host-side bindings can be generated,
@@ -33,12 +33,9 @@ and outgoing HTTP is linked at run time instead. Plugin authors never target it.
 | `0.1.0` | The original contract: `init`, `list-middlewares`, `execute`, and the `host`/`process` interfaces. `describe` and the `wasi:clocks/monotonic-clock` import were both added later, still under `0.1.0`, without a package bump. |
 | `0.2.0` | `plugin-metadata` gained an optional `icon`; `middleware-info` gained a config schema. |
 | `0.3.0` | Middleware config was split into a typed input and a typed output: `middleware-info` now carries `input-schema` and `output-schema`. |
+| `0.4.0` | Plugins declare permissions in `plugin-metadata` through `describe`. `init` returns no metadata on success. |
 
-Fields added after `0.1.0` are optional, so consumers such as `moonlit plugin inspect` and the
-registry fall back gracefully for components built against an older ABI. The exports are a
-different matter: because `describe` arrived partway through `0.1.0` without its own version, a
-component declaring `0.1.0` may or may not have it, and the package version alone will not tell you
-which. Anything built against `0.2.0` or later exports all four.
+Moonlit 6.0.1 supports `moonlit:plugin@0.4.0`. Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin code. An older or unknown contract gives exit code 2. Rebuild the plugin for the supported contract. A pipeline containing an incompatible component fails to load with exit code 3.
 
 ## The JSON boundary
 
@@ -90,6 +87,16 @@ record middleware-info {
   output-schema: option<string>,
 }
 
+enum permission-kind { network, exec, env, filesystem-read, filesystem-write }
+
+record permission-request {
+  kind: permission-kind,
+  /// hosts (network), programs (exec), env globs (env); empty for filesystem kinds
+  values: list<string>,
+  reason: string,
+  optional: bool,
+}
+
 record plugin-metadata {
   name: string,
   version: string,
@@ -97,6 +104,9 @@ record plugin-metadata {
   /// Embedded icon as a data URI, e.g. "data:image/png;base64,...". Absent for
   /// plugins built against older ABIs; consumers fall back to a default glyph.
   icon: option<string>,
+  /// Capabilities the plugin asks the user to grant.
+  permissions: list<permission-request>,
+}
 }
 ```
 
@@ -106,10 +116,12 @@ record plugin-metadata {
   accumulated warnings, and a list of `(key, json-value)` output pairs.
 - **`middleware-info`**: the name and description returned by `list-middlewares` for discovery,
   plus JSON Schemas describing the middleware's input config and output values. `moonlit plugin
-  inspect --output json` re-embeds them as objects, and the registry renders them as
+  inspect <path-or-ref> --output json` re-embeds them as objects, and the registry renders them as
   documentation.
-- **`plugin-metadata`**: the name, version, description, and optional icon a component reports
-  from `describe`/`init`. The icon is a `data:` URI (PNG or WebP) embedded at build time.
+- **`permission-request`** names a capability, the values it covers, why the plugin needs it
+  and whether it is optional. Filesystem requests have an empty list of values.
+- **`plugin-metadata`** contains the name, version, description, optional icon and permission
+  requests returned by `describe`. The icon is a `data:` URI (PNG or WebP) embedded at build time.
 
 ## `interface host`: host-provided capabilities
 
@@ -232,7 +244,7 @@ world plugin {
 
   /// Called once after instantiation with the plugin-level config block (JSON).
   /// Returning err aborts the pipeline with a plugin-load diagnostic (exit 3).
-  export init: func(plugin-config: json-value) -> result<plugin-metadata, string>;
+  export init: func(plugin-config: json-value) -> result<_, string>;
 
   /// Middleware discovery (used by `moonlit plugin inspect` and load-time validation
   /// of every `run:` reference -- unknown middleware fails fast BEFORE running, exit 2).
@@ -258,10 +270,10 @@ APIs directly, only through the `Context`.
 
 | Export | Called | Purpose |
 |---|---|---|
-| `describe` | on demand (`moonlit plugin inspect`, `moonlit plugin publish`) | Static name/version/description/icon, independent of any config, so a component can be described without a valid pipeline config. |
-| `init` | once, right after instantiation | Validates and binds the plugin-level `config:` block. An `Err` aborts pipeline load (exit code 3). |
-| `list-middlewares` | at pipeline build time | Returns every middleware this plugin exports, with schemas, for `run:` reference validation and `moonlit plugin inspect`. An unresolvable `run:` reference fails fast before any step executes (exit code 2). |
-| `execute` | once per step | Runs one middleware by name against the step's fully `$()`-substituted config, returning a `middleware-result`. |
+| `describe` | During pipeline loading, plugin checks, inspection and publishing | Reports the plugin's identity, description, optional icon and permission requests without needing config. Missing required grants stop pipeline loading before `init` (exit 2). |
+| `init` | Once per instance during pipeline loading, after grant checks | Validates and binds the plugin's `config:` block. Success carries no value. An error aborts loading (exit 3). |
+| `list-middlewares` | After `init` during pipeline loading, or alongside `describe` for plugin checks, inspection and publishing | Lists middlewares and their schemas. An unknown middleware in `run:` aborts loading (exit 2). |
+| `execute` | For each step that runs | Runs one middleware with the step's substituted config and returns a `middleware-result`. |
 
 ## Interface paths
 

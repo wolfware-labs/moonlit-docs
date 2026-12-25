@@ -1,9 +1,9 @@
 ---
 title: Command Line Interface
-description: "Every moonlit command and flag: running and validating pipelines, managing registry credentials, working with plugins, and picking an output mode"
+description: "Run and validate pipelines, find and manage plugins, and sign in to registries with the Moonlit CLI"
 ---
 
-The `moonlit` binary is the entry point for running pipelines, validating configuration, managing registry credentials, and working with plugins. This page documents every command and flag.
+Use `moonlit` to run a pipeline, check a release file or manage the plugins it uses. This page covers the commands and flags in Moonlit 6.0.1.
 
 ## Synopsis
 
@@ -15,12 +15,12 @@ With no command, `moonlit` prints its help text. Use [`moonlit version`](#moonli
 
 ## Global Flags
 
-These flags apply to every command:
+You can pass these flags before or after the command. Their effect depends on the command.
 
 | Flag | Description |
 |---|---|
-| `--output <pretty\|json\|plain>` | Output mode. When omitted, Moonlit auto-detects: `pretty` on a TTY, `plain` otherwise (for example in CI). `json` emits machine-readable JSON and is never auto-selected; pass it explicitly. |
-| `-v`, `--verbose` | Enable `DEBUG`/`TRACE` logging, including per-step middleware/version lines and expression-resolution traces. Without it, errors print a single-line cause; with it, the full error chain. |
+| `--output <pretty\|json\|plain>` | Defaults to `pretty` when stderr is a terminal and `plain` otherwise. Select `json` explicitly for structured output from `run`, `validate`, `search`, `plugin inspect`, `plugin publish` or `cache ls`. For `add`, `update` and `doctor`, the mode controls consent screen styling. Other commands ignore it. |
+| `-v`, `--verbose` | Show `DEBUG` and `TRACE` step logs in pretty and plain output. Plugin versions and step names already appear without this flag. It leaves error reports and JSON events unchanged. |
 
 `moonlit --help` and `moonlit <command> --help` print usage for any command.
 
@@ -28,15 +28,14 @@ These flags apply to every command:
 
 Runs a release pipeline.
 
-```bash
-moonlit run [-f|--file <path>] [-w|--working-dir <path>] [-s|--stage <name>]... [-a|--arg <key=value>]... [--offline] [--step-timeout <duration>] [--dry-run]
+```text
+moonlit run [-f|--file-path <path>] [-s|--stages <name>]... [-a|--arg <key=value>]... [--offline] [--step-timeout <duration>] [--dry-run]
 ```
 
 | Flag | Description |
 |---|---|
-| `-f`, `--file <path>` | Pipeline file to run. When omitted, Moonlit looks for `release.yml` in the working directory, then `release.yaml`. An explicit path must end in `.yml` or `.yaml`; a relative path is resolved against the working directory. |
-| `-w`, `--working-dir <path>` | Working directory for the run. Default: the current directory. Must exist. |
-| `-s`, `--stage <name>` | Run only the named stage(s). Repeatable and/or comma-separated (`-s build,test` and `-s build -s test` are equivalent). Stage names are matched case-insensitively. Default: all stages. |
+| `-f`, `--file-path <path>` | File to run. Moonlit looks for `release.yml` in the current directory, then `release.yaml`. An explicit path can have any extension or none. Relative paths start in the current directory. The pipeline runs in the file's parent directory. |
+| `-s`, `--stages <name>` | Run only the named stage(s). Repeatable and/or comma-separated (`-s build,test` and `-s build -s test` are equivalent). Stage names are matched case-insensitively. Default: all stages. |
 | `-a`, `--arg <key=value>` | Set a pipeline argument, overriding the same key under the YAML's `arguments:` section. Repeatable. Split on the first `=`, so the value may itself contain `=`. An entry without an `=`, or with an empty key, is rejected at argument-parsing time with `expected key=value, got '<value>'`. |
 | `--offline` | Fail on a plugin cache miss instead of pulling from the network. |
 | `--step-timeout <duration>` | Per-step timeout, for example `300s` or `1m30s` ([humantime](https://docs.rs/humantime) syntax). No timeout by default. A step that exceeds it aborts the whole run, regardless of `continueOnError`, because the plugin's instance cannot be reused after being interrupted. |
@@ -57,18 +56,111 @@ moonlit run -a configuration=Release --step-timeout 5m
 
 ## `moonlit validate`
 
-Parses the pipeline, resolves its plugins, and verifies every `run:` reference, without executing anything. Equivalent to `moonlit run --dry-run`, plus a confirmation line on success.
+Loads the pipeline as `moonlit run --dry-run` does. Moonlit resolves the plugins, runs their `describe`, `init` and `list-middlewares` exports and verifies each `run:` reference. It skips step execution and prints a confirmation to stderr on success.
 
-```bash
-moonlit validate [-f|--file <path>] [-w|--working-dir <path>]
+```text
+moonlit validate [-f|--file-path <path>]
 ```
 
 | Flag | Description |
 |---|---|
-| `-f`, `--file <path>` | Pipeline file to validate. Same resolution as `moonlit run`: `release.yml` in the working directory, then `release.yaml`. |
-| `-w`, `--working-dir <path>` | Working directory. Default: the current directory. |
+| `-f`, `--file-path <path>` | File to validate. Uses the same path rules as `moonlit run`. |
 
 On success, prints `✔ Configuration valid` and exits `0`. On failure, it prints the same diagnostics `run` would (see [Error Handling](./error-handling.md)) and exits with the matching code.
+
+## `moonlit search`
+
+Search the registry by keyword. Results show the latest version of each match, its verification status and the middlewares it exports. If that version targets a different plugin contract, `search` flags it. [`moonlit add`](#moonlit-add) can pick an older, compatible version.
+
+```text
+moonlit search <query> [--limit <count>] [--registry <host-or-url>]
+```
+
+| Flag | Description |
+|---|---|
+| `--limit <count>` | Maximum number of matches. Defaults to 10. |
+| `--registry <host-or-url>` | Registry to search. Defaults to `registry.moonlit.rs`. |
+
+```bash
+moonlit search greeting --limit 5
+```
+
+The command writes results to stdout and leaves the release file alone. It never prompts. Use `--output json` for an array of matches. With no matches, the array is empty and the command succeeds. Here is an illustrative result in plain mode for an empty registry.
+
+```text
+No plugins match 'greeting'.
+```
+
+## `moonlit add`
+
+Add one entry to the `plugins` list in an existing release file. Use `org/name` for the newest compatible stable version, `org/name@version` for a specific version, or a direct `oci://`, `file://`, `http://` or `https://` URL. For a registry package, Moonlit writes an OCI URL with the selected version tag.
+
+```text
+moonlit add <plugin> [-f|--file-path <path>] [--name <name>] [-y|--yes] [--with-optional] [--registry <host-or-url>]
+```
+
+| Flag | Description |
+|---|---|
+| `-f`, `--file-path <path>` | File to edit. Defaults to `release.yml`, then `release.yaml`. |
+| `--name <name>` | Alias for use in `run:`. Defaults to the last part of the plugin's name after any `/`. |
+| `-y`, `--yes` | Add the plugin and grant its required permissions without prompting. |
+| `--with-optional` | Grant every optional permission too, even with `--yes`. |
+| `--registry <host-or-url>` | Registry for package names. Defaults to `registry.moonlit.rs`. Direct URLs keep their own host. |
+
+The example uses a fictional package. Substitute a package available in your registry.
+
+```bash
+moonlit add acme/greeting --name hello
+```
+
+Moonlit shows the permissions the plugin requests, asks which optional ones to grant, then shows the file changes for confirmation. If stdin is not a terminal, `add` requires `--yes` even when the plugin requests no permissions. With `--yes` alone it skips all optional grants.
+
+:::caution[What runs before you approve a change]
+`add`, `update` and `doctor` can fetch and cache a component before asking to edit the file. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
+:::
+
+## `moonlit update`
+
+Look for newer compatible versions of plugins from Moonlit registries. Pass the name from the release file to select one entry, or omit it to check all registry entries. Moonlit skips digest pins and tags that aren't semantic versions.
+
+```text
+moonlit update [<plugin>] [-f|--file-path <path>] [-y|--yes] [--major] [--pre]
+```
+
+| Flag | Description |
+|---|---|
+| `-f`, `--file-path <path>` | File to edit. Defaults to `release.yml`, then `release.yaml`. |
+| `-y`, `--yes` | Accept new required grants without prompting. New optional permissions stay ungranted. |
+| `--major` | Allow a newer major version. |
+| `--pre` | Consider prereleases. Moonlit already considers them for an entry pinned to a prerelease. |
+
+```bash
+moonlit update hello
+```
+
+As with [`add`](#moonlit-add), Moonlit runs the candidate's metadata exports with no grants before asking for consent. It writes new version tags and keeps existing grants. Moonlit prompts once per plugin that needs new required permissions. You can decline one update and still apply others.
+
+Without a terminal, Moonlit can write version changes without `--yes`. If any update needs a new grant, it refuses the entire edit unless you pass `--yes`.
+
+## `moonlit doctor`
+
+Check that each plugin resolves, targets the supported contract and has the required grants. Moonlit can grant missing permissions and move incompatible registry plugins to compatible versions. It leaves digest pins in place.
+
+```text
+moonlit doctor [-f|--file-path <path>] [-y|--yes] [--major]
+```
+
+| Flag | Description |
+|---|---|
+| `-f`, `--file-path <path>` | File to check and repair. Defaults to `release.yml`, then `release.yaml`. |
+| `-y`, `--yes` | Apply all proposed fixes without asking. Grant only missing required permissions. |
+| `--major` | Allow a fix to cross major versions if the current major has no compatible version. |
+
+```bash
+moonlit doctor -f ./ci/release.yml
+```
+
+As with [`add`](#moonlit-add), Moonlit runs plugin code with no grants to read the metadata before consent. On a terminal it shows the combined changes and asks once before writing. Without a terminal it applies version-only fixes automatically. If any fix needs new grants, Moonlit writes nothing unless you pass `--yes`. Even after a successful edit, check the report for problems that need a manual fix.
 
 ## `moonlit plugin`
 
@@ -76,7 +168,7 @@ Scaffold, build, inspect, and publish plugins.
 
 ### `moonlit plugin new <name>`
 
-Scaffolds a new plugin crate from the built-in templates, in a new `<name>/` directory. The name must start with a letter and contain only letters, digits, `-`, or `_`; the command refuses to overwrite an existing directory.
+Creates a plugin crate in a new `<name>/` directory. Start the name with an ASCII letter. Use only ASCII letters, digits, `-` and `_` after that. The command refuses to overwrite an existing directory.
 
 ```bash
 moonlit plugin new <name> [--namespace <org>] [--description <text>] [--license <spdx-id>] [--pdk-path <path>]
@@ -85,13 +177,13 @@ moonlit plugin new <name> [--namespace <org>] [--description <text>] [--license 
 | Flag | Description |
 |---|---|
 | `--namespace <org>` | Publish namespace. On a TTY, prompted with your `git config user.name` (or `my-org`) as the default; used as-is without a prompt when passed. |
-| `--description <text>` | One-line crate description. Prompted on a TTY; empty by default. |
+| `--description <text>` | One-line description in `moonlit-plugin.toml`. Prompted on a TTY and empty by default. |
 | `--license <spdx-id>` | SPDX license expression. On a TTY, a menu offers `MIT OR Apache-2.0` (recommended), `Apache-2.0`, `MIT`, and `Elastic-2.0`; any expression can be passed directly. Defaults to `MIT OR Apache-2.0`. |
 | `--pdk-path <path>` | Emit a local `path = ...` dependency on `moonlit-pdk` instead of a published crates.io version, for developing the PDK and a plugin together. |
 
 Interactive prompts only appear when both stdin and stderr are a TTY; otherwise every unset flag falls back to its default.
 
-The scaffold contains `Cargo.toml` (a `cdylib` crate depending on `moonlit-pdk`, `serde`, `serde_json`, and `schemars`), `src/lib.rs` with a sample `greet` middleware and its unit test, `moonlit-plugin.toml` with the publish metadata, a `README.md`, and a `.gitignore`. See [Authoring a Plugin](../guide/advanced/custom-plugins.md).
+The scaffold contains `Cargo.toml` (a `cdylib` crate depending on `moonlit-pdk`, `serde`, `serde_json`, and `schemars`), `src/lib.rs` with a sample `greet` middleware and its unit test, `moonlit-plugin.toml` with the name, namespace, description and license, a `README.md`, and a `.gitignore`. Set `package.description` and `package.license` in `Cargo.toml` before building if you want them in the published artifact. See [Authoring a Plugin](../guide/advanced/custom-plugins.md).
 
 ### `moonlit plugin build`
 
@@ -122,7 +214,7 @@ moonlit plugin inspect <path|ref>
 
 `<path|ref>` accepts either a path to a built `.wasm` component or a plugin reference (`oci://...`, `file://...`, `http(s)://...`); see [plugin URL schemes](./config-file.md#plugin-url-schemes). A reference is resolved (and pulled if not cached) the same way the engine resolves plugins for a run.
 
-`--output` controls the rendering: `pretty` prints a table, `plain` prints one middleware per line, and `json` prints an object with `name`, `version`, `description`, `icon` (a data URI, or `null`), and a `middlewares` array whose entries carry `name`, `description`, `inputSchema`, and `outputSchema` (JSON Schema objects, or `null` when the plugin does not declare them).
+Pretty output shows a table and plain output lists one middleware per line. Both list declared permissions when present. `--output json` prints an object with `name`, `version`, `description`, `icon` (a data URI or `null`), `world`, `permissions` and `middlewares`. Each middleware has `name`, `description`, `inputSchema` and `outputSchema`. A missing schema appears as `null`.
 
 ### `moonlit plugin publish <REF>`
 
@@ -138,7 +230,9 @@ moonlit plugin publish <ref> [--file <path>] [--manifest-path <dir>]
 | `--file <path>` | Component file to publish. Default: the crate's release build output, located the same way `moonlit plugin build --release` locates it. |
 | `--manifest-path <dir>` | Directory containing the plugin crate's `Cargo.toml`. Default: the current directory. |
 
-Publishing introspects the component for its name, version, description, and middleware list, then reads the crate's `Cargo.toml` (`repository`, `license`) and `Cargo.lock` (the resolved `moonlit-pdk` version) to attach provenance metadata to the pushed artifact. On success it prints the reference, content digest, and size (as a JSON object under `--output json`). Requires prior [`moonlit login`](#moonlit-login-host) for a private registry.
+Moonlit reads the name, version, description, permissions and middleware names from the component. It adds the repository and license if available in the crate's `Cargo.toml`, and the resolved PDK version if it finds it in `Cargo.lock` in that directory.
+
+For a private registry, Moonlit first checks for inline Docker credentials for the host, then credentials from [`moonlit login`](#moonlit-login-host). It cannot use a Docker credential helper directly. On success, it prints the reference, manifest digest and component size in bytes. The digest is `unknown` if the registry omits it from the manifest URL. Use `--output json` for a JSON object.
 
 ## `moonlit version`
 
@@ -148,7 +242,7 @@ Prints the Moonlit logo, the CLI version, slogan, author, and license. On a wide
 moonlit version
 ```
 
-`moonlit --version` prints only the version string.
+`moonlit --version` prints a single line, `moonlit <version>`.
 
 ## `moonlit login [host]`
 
@@ -162,7 +256,7 @@ moonlit login [<host>] [--username <name>] [--token <token>]
 |---|---|
 | `<host>` | Registry host, for example `registry.moonlit.rs`, `ghcr.io`, or `localhost:5185`. Defaults to `registry.moonlit.rs` when omitted. |
 | `--username <name>` | Registry username for Basic auth. Passing this (or `--token`) selects the manual path described below. |
-| `--token <token>` | Registry token or password. Passing this (or `--username`) selects the manual path. **Required** when stdin isn't a TTY. |
+| `--token <token>` | Registry token or password. Required for manual login when stdin is not a terminal. With neither flag, Moonlit starts device login even with redirected stdin. |
 
 With neither flag, `login` runs the browser-based device-authorization flow (RFC 8628) against the registry: it requests a device code, prints a one-time code, opens the registry's approval page in your browser, and polls until the registry mints a token, which is stored as a Bearer credential. Plain `http` is only used for loopback hosts; every other host is contacted over `https`. The flow times out if the code is not approved in time; run `moonlit login` again.
 
@@ -183,7 +277,7 @@ moonlit logout [<host>] [--local]
 | `<host>` | Registry host. Defaults to `registry.moonlit.rs` when omitted. |
 | `--local` | Only remove the local credential; do not contact the registry. |
 
-For a Bearer credential obtained through `moonlit login`'s device flow, `logout` first asks the registry to revoke the token, then removes it locally. If the registry can't be reached, the local credential is still removed, with a warning that the token should be revoked in the registry's portal. Basic credentials are removed locally only. Logging out of a host with no stored credential succeeds with `Not logged in to <host>.`
+For any token-only credential, including one saved manually, `logout` first asks the registry to revoke the token, then removes it locally. If the registry can't be reached, the local credential is still removed, with a warning that the token should be revoked in the registry's portal. Basic credentials are removed locally only. Logging out of a host with no stored credential succeeds with `Not logged in to <host>.`
 
 ## `moonlit cache`
 
@@ -191,7 +285,7 @@ Inspects or clears the plugin content cache (`~/.cache/moonlit` on Linux, the pl
 
 ### `moonlit cache ls`
 
-Lists cached plugin artifacts: source reference, digest, size, and middleware count. Respects `--output`: `pretty` renders a table, `plain` renders one line per entry, `json` renders an array of objects with `source`, `digest`, `size`, `pulledAt`, and `middlewares`. An empty cache prints `cache is empty`.
+Lists cached plugin artifacts: source reference, digest, size, and middleware count. Respects `--output`: `pretty` renders a table, `plain` renders one line per entry, `json` renders an array of objects with `source`, `digest`, `size`, `pulledAt`, and `middlewares`. An empty cache prints `[]` in JSON mode and `cache is empty` in pretty and plain modes.
 
 ### `moonlit cache clean`
 
@@ -203,7 +297,7 @@ Removed 4 plugins, 9 blobs, 3 refs; freed 18874368 bytes.
 
 ## Exit Codes
 
-`moonlit` returns a small, stable set of exit codes across every command that loads or executes a pipeline. See [Error Handling](./error-handling.md#exit-codes) for the full table and how errors are rendered.
+See [Error Handling](./error-handling.md#exit-codes) for exit codes from `run`, `validate`, `search`, `add`, `update` and `doctor`, and for examples of diagnostic output.
 
 ## Next Steps
 
