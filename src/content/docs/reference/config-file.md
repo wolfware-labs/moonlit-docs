@@ -161,7 +161,9 @@ See [Configuration](../guide/concepts/configuration.md) for the full substitutio
 
 ## Complete Example
 
-Run this example from the tip of the remote default branch. The checkout needs the full history and all tags; without the tags, the run computes `1.0.0` as if it were the first release. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
+Check out an up-to-date branch by name. You need permission to push it to `origin`. With a detached `HEAD`, `git push origin HEAD` has no branch to push to. The checkout needs the full history and all tags. Without the tags, the run computes `1.0.0` as if it were the first release.
+
+The run tags the checked-out commit and pushes it before it creates the GitHub release. The `git.push` step pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
 
 Set `MOONLIT_GITHUB_TOKEN` and `MOONLIT_NUGET_API_KEY` on the host for the two publish steps. The `publish` step needs .NET SDK 10.0.300 or later because `dotnet.push` passes the key to `dotnet` in `NUGET_API_KEY`. [Programs launched by plugins](../guide/concepts/sandboxing.md#programs-a-plugin-runs) run as your user. If a run fails, read [Recover a failed release](../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
 
@@ -247,6 +249,12 @@ stages:
       run: dotnet.push
       config:
         package: $(output:pack:packagePath)
+    - name: gitTag
+      run: git.tag
+      config:
+        tagName: "$(vars:versionPrefix)$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
     - name: createRelease
       run: gh.create-release
       config:

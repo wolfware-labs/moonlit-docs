@@ -182,7 +182,9 @@ Configuration values are parsed as raw strings and only coerced to a typed value
 
 ## Example: Complete Configuration
 
-Set `MOONLIT_GITHUB_TOKEN` on the host and run this example from the tip of the remote default branch. The checkout needs the full history and all tags; without the tags, the run computes `1.0.0` as if it were the first release. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
+Set `MOONLIT_GITHUB_TOKEN` on the host. Check out an up-to-date branch by name. You need permission to push it to `origin`. With a detached `HEAD`, `git push origin HEAD` has no branch to push to. The checkout needs the full history and all tags. Without the tags, the run computes `1.0.0` as if it were the first release.
+
+The run tags the checked-out commit and pushes it before it creates the GitHub release. The `git.push` step pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline. If a run fails, read [Recover a failed release](../../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
 
 ```yaml
 name: "Package Release"
@@ -253,6 +255,14 @@ stages:
         version: $(output:version:nextVersion)
 
   release:
+    - name: gitTag
+      run: git.tag
+      condition: $(args:skipPush) == false
+      config:
+        tagName: "$(vars:versionPrefix)$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
+      condition: $(args:skipPush) == false
     - name: createRelease
       run: gh.create-release
       condition: $(args:skipPush) == false
