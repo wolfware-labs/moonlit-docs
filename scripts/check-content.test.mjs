@@ -267,6 +267,11 @@ for (const [name, link] of [
   });
 }
 
+test('the first definition sets the grant link destination', (t) => {
+  const link = '[Git][grant]\n\n[grant]: ./other.md\n[grant]: ../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs';
+  fails(t, { [example]: [push, recovery, '', link].join('\n') }, example, 2, 'Link to the sandbox');
+});
+
 test('a deeper heading stays in the grant section', (t) => {
   passes(t, { [sandbox]: [heading, 'SSH_AUTH_SOCK', '#### HTTPS', '`GIT_ASKPASS`'].join('\n') });
 });
@@ -362,6 +367,48 @@ test('a notice inside a code block is missing', (t) => {
   fails(t, { [cookbook]: ['```text', notice, '```'].join('\n') }, cookbook, 1, 'Include the plugin availability notice');
 });
 
+const comments = `${docs}/cookbook/comments.md`;
+
+for (const [where, text, line] of [
+  ['after a comment', '<!-- x --> loader variable', 1],
+  ['after a multiline comment', '<!-- a\nb --> loader variable', 2],
+  ['between comments', '<!-- a --> loader variable <!-- b -->', 1],
+]) {
+  test(`checks visible text ${where}`, (t) => {
+    fails(t, { [comments]: text }, comments, line, 'Replace "loader variable"');
+  });
+}
+
+for (const [where, text] of [
+  ['inside a div', '<div>\n<!-- loader variable -->\n</div>'],
+  ['on its own', '<!-- loader variable -->'],
+  ['without a closing marker', '<!-- loader variable'],
+]) {
+  test(`ignores an HTML comment ${where}`, (t) => {
+    passes(t, { [comments]: text });
+  });
+}
+
+test('a commented notice inside a div is missing', (t) => {
+  fails(t, { [cookbook]: `<div>\n<!-- ${notice} -->\n</div>` }, cookbook, 1, 'Include the plugin availability notice');
+});
+
+test('a notice after an HTML comment is visible', (t) => {
+  passes(t, { [cookbook]: `<!-- x --> ${notice.replace('\n', ' ')}` });
+});
+
+test('checks strings in MDX expressions', (t) => {
+  fails(t, { [page]: '{"loader variable"}' }, page, 1, 'Replace "loader variable"');
+});
+
+test('ignores an inline MDX comment', (t) => {
+  passes(t, { [page]: 'Text {/* loader variable */} more.' });
+});
+
+test('checks JSX comment syntax in TypeScript files', (t) => {
+  fails(t, { 'src/sample.ts': '{/* loader variable */}' }, 'src/sample.ts', 1, 'Replace "loader variable"');
+});
+
 test('an MDX comment cannot grant a push', (t) => {
   fails(t, { [page]: [push, recovery, `{/* ${grant} */}`].join('\n') }, page, 2, 'Link to the sandbox');
 });
@@ -401,7 +448,10 @@ for (const [reason, url, step] of [
   ['different registry', 'oci://example.org/wolfware/github:1.0.0', 'gh.write-variables'],
   ['extra suffix', github + '-extra:1.0.0', 'gh.write-variables'],
   ['longer path', 'oci://registry.moonlit.rs/more/wolfware/github:1.0.0', 'gh.write-variables'],
+  ['a prefix before the URL', 'x' + github + ':1.0.0', 'gh.write-variables'],
+  ['a path after the tag', github + ':1.0.0/other', 'gh.write-variables'],
   ['short digest', github + '@sha256:' + 'a'.repeat(63), 'gh.write-variables'],
+  ['a long digest', github + '@sha256:' + 'a'.repeat(65), 'gh.write-variables'],
 ]) {
   test(`refuses sh with ${reason}`, (t) => {
     fails(t, { [page]: yaml(plugin('gh', url, step)) }, page, 6, 'Remove the "sh" grant');

@@ -183,12 +183,13 @@ function checkSource(file, text) {
   for (const node of nodes) {
     if (node.type === 'definition' && !definitions.has(node.identifier)) definitions.set(node.identifier, node.url);
     if (node.type === 'link' || node.type === 'linkReference') links.push(node);
-    const comment = (node.type === 'html' && node.value.startsWith('<!--'))
-      || (['mdxFlowExpression', 'mdxTextExpression'].includes(node.type) && node.value.trim().startsWith('/*'));
-    if (comment || node.type === 'code') {
+    const mdxComment = ['mdxFlowExpression', 'mdxTextExpression'].includes(node.type) && node.value.trim().startsWith('/*');
+    if (node.type === 'html' || mdxComment || node.type === 'code') {
       const { start, end } = node.position;
-      const mask = value => value.slice(0, start.offset) + blank(value.slice(start.offset, end.offset)) + value.slice(end.offset);
-      if (comment) text = mask(text);
+      const content = text.slice(start.offset, end.offset);
+      const masked = node.type === 'html' ? content.replace(/<!--[\s\S]*?(?:-->|$)/g, blank) : blank(content);
+      const mask = value => value.slice(0, start.offset) + masked + value.slice(end.offset);
+      if (node.type !== 'code') text = mask(text);
       prose = mask(prose);
     }
     if (node.type === 'code' && /^ya?ml$/i.test(node.lang)) checkYaml(file, node, pushes);
