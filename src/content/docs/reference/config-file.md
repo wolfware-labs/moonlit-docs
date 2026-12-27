@@ -60,9 +60,8 @@ plugins:
     config:
       token: $(GITHUB_TOKEN)
     permissions:
-      network: ["api.github.com", "*.github.com"]
-      exec: ["git", "sh"]
-      env: ["GITHUB_*"]
+      network: ["api.github.com"]
+      exec: ["git"]
 ```
 
 ### Permissions
@@ -88,7 +87,9 @@ Any other scheme, or a URL with no scheme at all, fails with `Invalid plugin url
 
 ## Stage Properties
 
-`stages` is an ordered map of stage name to an array of steps:
+The `stages` map lists stages in execution order. Each stage name maps to an array of steps.
+
+This outline omits the step settings. To run it, supply a project and version for the build, then a package from `dotnet.pack` and a NuGet API key for the push.
 
 ```yaml
 stages:
@@ -115,6 +116,8 @@ Each step within a stage has:
 | `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
 | `config` | map\<string, any\> | No | Step-level configuration, merged over the accumulated configuration and `$(...)`-substituted at run time. |
 
+This excerpt follows `git.repo-context` (named `repo`), `git.latest-tag` (named `tag`), `git.commits` and an `sr.analyze` step that found at least one commit.
+
 ```yaml
 stages:
   analyze:
@@ -123,7 +126,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
 ```
 
 Every `run:` reference is checked against the loaded plugins before any step executes: an unknown alias fails with `No plugin is declared with the alias '<name>'.`, and a middleware the plugin doesn't export fails with `The plugin does not export a middleware named '<name>'.`
@@ -149,7 +152,7 @@ Anywhere in the file, `$(...)` resolves a path against the accumulated configura
 
 ```yaml
 config:
-  token: $(GITHUB_TOKEN)                     # environment variable
+  token: $(GITHUB_TOKEN)                     # MOONLIT_GITHUB_TOKEN, or GITHUB_TOKEN in .env
   branch: $(output:repo:branch)              # an earlier step's output
   configuration: $(BUILD_CONFIGURATION:Release)   # with a literal default
 ```
@@ -157,6 +160,16 @@ config:
 See [Configuration](../guide/concepts/configuration.md) for the full substitution, layering, and condition-expression rules; they apply identically wherever `$(...)` appears in this file.
 
 ## Complete Example
+
+Check out an up-to-date branch by name. You need permission to push it to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant. With a detached `HEAD`, `git push origin HEAD` has no branch to push to. The checkout needs the full history and all tags. Without the tags, the run computes `1.0.0` as if it were the first release.
+
+The run tags the checked-out commit and pushes it before it creates the GitHub release. The `git.push` step pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
+
+Set `MOONLIT_GITHUB_TOKEN` and `MOONLIT_NUGET_API_KEY` on the host for the two publish steps. The `publish` step needs .NET SDK 10.0.300 or later because `dotnet.push` passes the key to `dotnet` in `NUGET_API_KEY`. [Programs launched by plugins](../guide/concepts/sandboxing.md#programs-a-plugin-runs) run as your user. If a run fails, read [Recover a failed release](../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
+
+:::caution[Protect the NuGet API key]
+Set only `MOONLIT_NUGET_API_KEY` for NuGet on the host. If you also set a plain `NUGET_API_KEY`, the `env` grant passes it to every `dotnet` command this plugin runs. Use short-lived credentials and a NuGet key limited to this package. The [NuGet recipe](../cookbook/nuget-release.md#run-it) has the details.
+:::
 
 ```yaml
 name: "Package Release"
@@ -181,15 +194,17 @@ plugins:
     permissions:
       network: ["api.github.com"]
       exec: ["git"]
-      env: ["GITHUB_*"]
 
   - name: sr
     url: "oci://registry.moonlit.rs/wolfware/semantic-release:1.0.0"
 
   - name: dotnet
     url: "oci://registry.moonlit.rs/wolfware/dotnet:1.0.0"
+    config:
+      nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
+      env: ["NUGET_API_KEY"]
       filesystem: read-write
 
 stages:
@@ -212,7 +227,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
     - name: changelog
       run: sr.generate-changelog
 
@@ -221,19 +236,25 @@ stages:
       run: dotnet.build
       config:
         project: $(vars:projectPath)
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
         configuration: $(args:configuration)
     - name: pack
       run: dotnet.pack
       config:
         project: $(vars:projectPath)
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
 
   release:
     - name: publish
       run: dotnet.push
       config:
         package: $(output:pack:packagePath)
+    - name: gitTag
+      run: git.tag
+      config:
+        tagName: "$(vars:versionPrefix)$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
     - name: createRelease
       run: gh.create-release
       config:

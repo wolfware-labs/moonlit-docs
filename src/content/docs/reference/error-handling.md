@@ -99,7 +99,7 @@ Pass the path with `-f` or `--file-path`, or use `moonlit run` or `moonlit valid
 
 **Symptom**: `Invalid plugin url: <value>. Expected an absolute URL with scheme 'oci', 'file', 'http', or 'https'.`
 
-**Fix**: Use one of `oci://`, `file://`, `http://`, or `https://`. See [Plugin URL Schemes](./config-file.md#plugin-url-schemes). Package-manager references from older Moonlit releases (such as `nuget://`) are not supported; first-party plugins are published as OCI artifacts.
+**Fix**: Use one of `oci://`, `file://`, `http://`, or `https://`. See [Plugin URL Schemes](./config-file.md#plugin-url-schemes). Package-manager references from older Moonlit releases (such as `nuget://`) are not supported.
 
 ### No Stages or No Plugins
 

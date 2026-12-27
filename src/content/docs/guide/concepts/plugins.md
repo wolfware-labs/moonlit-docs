@@ -7,6 +7,11 @@ Almost everything Moonlit does at build time comes from a plugin. The engine its
 work and passes values around. This page covers what a plugin is, how it gets loaded, and what the
 sandbox around it allows.
 
+:::caution[Plugin availability]
+The first-party plugins are not published yet, so pipelines that reference them cannot run.
+We have not run the recipes against published plugins.
+:::
+
 ## What Are Plugins?
 
 A Moonlit plugin is a WebAssembly component built for WASI Preview 2 and the component model, and it
@@ -51,6 +56,8 @@ Plugins go in the `plugins` section of your pipeline configuration:
 plugins:
   - name: git
     url: "oci://registry.moonlit.rs/wolfware/git:1.0.0"
+    permissions:
+      exec: ["git"]
   - name: gh
     url: "oci://registry.moonlit.rs/wolfware/github:1.0.0"
     config:
@@ -100,14 +107,11 @@ no network, no subprocess execution, no environment variables, and no filesystem
 and you grant exactly the keys you name; anything you leave out stays denied.
 
 ```yaml
-plugins:
-  - name: gh
-    url: "oci://registry.moonlit.rs/wolfware/github:1.0.0"
-    permissions:
-      network: ["api.github.com"]   # allowed hosts for outbound HTTP
-      exec: []                      # allowed programs for subprocess execution
-      env: ["GITHUB_*"]             # env var glob patterns readable by the plugin
-      filesystem: read-write        # none | read-only | read-write of the working directory
+permissions:
+  network: ["api.github.com"]   # allowed HTTP hosts
+  exec: []                      # allowed programs
+  env: ["GITHUB_*"]             # example of a variable name pattern
+  filesystem: read-write        # none | read-only | read-write
 ```
 
 If the block is present but `filesystem` is missing, it defaults to `none`. A key the block does not
@@ -132,10 +136,11 @@ Both go through `$(...)` substitution against the configuration accumulated up t
 
 ## Official Plugins
 
-Moonlit ships first-party plugins for the tasks most releases need: Git, GitHub, GitLab, semantic
-versioning, .NET, Node.js, Docker, and Slack, among others. The
-[plugin registry](https://registry.moonlit.rs) lists them all, with each plugin's middlewares, config, and
-outputs read from the plugin package itself.
+The [moonlit-plugins repository](https://github.com/wolfware-labs/moonlit-plugins) contains the
+source for Moonlit's first-party plugins, including Git, GitHub, GitLab, semantic versioning,
+.NET, Node.js, Docker, and Slack. For each published plugin, the
+[plugin registry](https://registry.moonlit.rs) reads the middlewares, config, and outputs from
+the plugin package.
 
 ## Next Steps
 

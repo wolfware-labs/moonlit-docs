@@ -10,8 +10,9 @@ A `dotnet.test` stage gates the release on a green test run, and `sr.generate-ch
 ## Prerequisites
 
 - A .NET project you want to package as a NuGet package, plus its test project
-- A Git repository
+- Git, a checkout with the full history and all tags, and permission to push to the `origin` remote. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitHub Actions, set [`fetch-depth: 0`](../guide/github-actions.md#run-a-release-pipeline).
 - A NuGet API key with push permission on the target feed
+- .NET SDK 10.0.300 or later where the pipeline runs. `dotnet.push` passes the key in the `NUGET_API_KEY` environment variable. Older SDKs ignore it.
 - The `git`, `sr` (Semantic Release), and `dotnet` plugin references below
 
 ## `release.yml`
@@ -34,6 +35,7 @@ plugins:
       nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
+      env: ["NUGET_API_KEY"]
       filesystem: read-write
 
 stages:
@@ -65,7 +67,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
         commits: $(output:conventionalCommits:commits)
     - name: changelog
       run: sr.generate-changelog
@@ -77,13 +79,13 @@ stages:
       run: dotnet.build
       config:
         project: "./src/MyProject.csproj"
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
         configuration: "Release"
     - name: pack
       run: dotnet.pack
       config:
         project: "./src/MyProject.csproj"
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
 
   release:
     - name: push
@@ -102,11 +104,17 @@ stages:
 
 ### Plugins
 
-Three plugins: **Git** (repository context, tagging, pushing), **Semantic Release** (conventional-commit parsing, version calculation, changelog), and **Dotnet** (test, build, pack, push). Git needs only `exec: ["git"]`. Semantic Release needs no `permissions:` block at all, since it works entirely from the commit data it is given. Dotnet needs `exec: ["dotnet"]` plus `filesystem: read-write`, since `pack` and `test` write their output into a `.moonlit/` directory under the working directory. Plugin-level config sets `nugetApiKey`, used as the fallback source and key for `dotnet.push`. See [Sandboxing](../guide/concepts/sandboxing.md) for the full permission model.
+- Git needs `exec: ["git"]` and permission to push to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant.
+- Semantic Release uses the commit data from Git and needs no grants.
+- The .NET plugin runs `dotnet` and needs `filesystem: read-write` for test and package output under `.moonlit/`. The `env: ["NUGET_API_KEY"]` grant lets the plugin set the API key on `dotnet`. The `push` step takes its API key from `nugetApiKey` and its source from `nugetSource`, which defaults to nuget.org.
+
+Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
 ### Analyze stage
 
-`git.repo-context`, `git.latest-tag`, and `git.commits` establish the current branch, the last release tag, and the commits since it. `sr.analyze` parses those commits as conventional commits, halting the pipeline (via `haltIf`) when none match.
+`git.repo-context` reads the branch and `origin`. `git.latest-tag` finds the newest version tag with the `v` prefix. `git.commits` lists commits after that tag, or the full history if no tag matches.
+
+`sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
 
 ### Test stage
 
@@ -114,7 +122,7 @@ Three plugins: **Git** (repository context, tagging, pushing), **Semantic Releas
 
 ### Version stage
 
-`sr.calculate-version` computes the next version from the parsed commits and halts cleanly when there's nothing to release. `sr.generate-changelog` groups the same commits into categories such as Features and Bug Fixes, ready for a release notification or a release page.
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. When no tag matches, `git.latest-tag` returns an [empty tag name](../guide/concepts/configuration.md#default-values), so `sr.calculate-version` uses its initial version. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
 
 ### Build stage
 
@@ -122,15 +130,31 @@ Three plugins: **Git** (repository context, tagging, pushing), **Semantic Releas
 
 ### Release stage
 
-`dotnet.push` publishes the package to nuget.org (the default `nugetSource`) using the plugin-level `nugetApiKey`. `git.tag` then records the release as a Git tag, and `git.push` pushes the branch and the new tag to `origin`.
+`dotnet.push` publishes the package to nuget.org. It passes the configured API key to `dotnet` in `NUGET_API_KEY`. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
+
+If the push fails, the message points to the cause.
+
+| Message contains | Fix |
+|---|---|
+| `setting 'NUGET_API_KEY' for 'dotnet' is not permitted` | Add `env: ["NUGET_API_KEY"]` to the `dotnet` plugin's `permissions` |
+| `dotnet did not read the API key` | Install .NET SDK 10.0.300 or later |
+| `Authentication error` | Check the key and its push permission |
 
 ## Run it
+
+Moonlit fills `$(NUGET_API_KEY)` from the `MOONLIT_NUGET_API_KEY` host variable.
 
 ```bash
 export MOONLIT_NUGET_API_KEY=your_nuget_api_key
 
 moonlit run
 ```
+
+If a run fails, read [Recover a failed release](./index.md#recover-a-failed-release) before you run the pipeline again.
+
+:::caution[Use the `MOONLIT_` name]
+A plain `export NUGET_API_KEY=...` does not fill `$(NUGET_API_KEY)`. The `env` grant passes that plain variable to every `dotnet` command this plugin runs, including your project's build and test code. A `.env` file next to `release.yml` takes the plain name, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)). Use a short-lived key limited to this package.
+:::
 
 - [Dotnet Plugin](https://registry.moonlit.rs)
 - [Git Plugin](https://registry.moonlit.rs)

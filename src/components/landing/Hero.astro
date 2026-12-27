@@ -28,7 +28,8 @@ import Stars from './Stars.astro';
         <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
         <span class="file">release.yml</span>
       </div>
-      <pre class="snippet yaml"><span class="k">stages</span>:
+      <pre class="snippet yaml"><span class="c"># Pipeline excerpt</span>
+<span class="k">stages</span>:
   <span class="k">analyze</span>:
     - <span class="k">name</span>: version
       <span class="k">run</span>: <span class="f">sr.calculate-version</span>

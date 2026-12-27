@@ -11,6 +11,11 @@ import { REGISTRY_URL } from '../../lib/site.mjs';
         Middlewares, config, outputs and required permissions are read straight from each published plugin,
         so the page always matches the version you pull.
       </p>
+      <p class="lede" role="note">
+        <strong>Plugin availability</strong><br />
+        The first-party plugins are not published yet, so pipelines that reference them cannot run.
+        We have not run the recipes against published plugins.
+      </p>
       <div class="actions">
         <a class="btn btn-primary" href={REGISTRY_URL}>
           Browse the registry
@@ -21,11 +26,10 @@ import { REGISTRY_URL } from '../../lib/site.mjs';
     </div>
     <div class="file">
       <div class="name">release.yml</div>
-      <pre class="snippet"><span class="c"># copy the reference from the plugin's registry page</span>
+      <pre class="snippet snippet-oci"><span class="c"># copy the reference from the plugin's registry page</span>
 <span class="k">plugins</span>:
   - <span class="k">name</span>: sr
-    <span class="k">url</span>: <span class="s">"oci://registry.moonlit.rs/</span>
-<span class="s">          wolfware/semantic-release:1.0.0"</span>
+    <span class="k">url</span>: <span class="s">"oci://registry.moonlit.rs/wolfware/semantic-release:1.0.0"</span>
   - <span class="k">name</span>: notify
     <span class="k">url</span>: <span class="s">"oci://ghcr.io/acme/notify:0.3.1"</span></pre>
     </div>

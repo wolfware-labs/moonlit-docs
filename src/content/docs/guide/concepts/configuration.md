@@ -95,7 +95,11 @@ back unchanged.
 
 ### Default Values
 
-`$(NAME:default)` provides a fallback: Moonlit first tries to resolve the whole inner text as a path (so `$(output:tag:name)` still resolves `output:tag:name` rather than treating `name` as a default). Only if that fails does it split on the *last* `:`, treat the left side as the path, and use the right side as a literal default:
+Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too.
+
+For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match and an empty string when it finds none. The `name` key exists in both cases.
+
+The recipes use `$(output:tag:name:)` for `baseVersion`. If the `tag` step publishes no outputs, the trailing colon supplies an empty default. Without that colon, both lookups would fail and Moonlit would use the word `name`. With an empty `baseVersion`, `sr.calculate-version` uses its initial version, `1.0.0` by default. A checkout without tags looks the same as a first release, so fetch the full history and all tags before you run a release pipeline.
 
 ```yaml
 config:
@@ -178,6 +182,10 @@ Configuration values are parsed as raw strings and only coerced to a typed value
 
 ## Example: Complete Configuration
 
+Set `MOONLIT_GITHUB_TOKEN` on the host. Check out an up-to-date branch by name. You need permission to push it to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](./sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant. With a detached `HEAD`, `git push origin HEAD` has no branch to push to. The checkout needs the full history and all tags. Without the tags, the run computes `1.0.0` as if it were the first release.
+
+The run tags the checked-out commit and pushes it before it creates the GitHub release. The `git.push` step pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline. If a run fails, read [Recover a failed release](../../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
+
 ```yaml
 name: "Package Release"
 
@@ -229,7 +237,7 @@ stages:
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
-        baseVersion: $(output:tag:name)
+        baseVersion: $(output:tag:name:)
     - name: changelog
       run: sr.generate-changelog
 
@@ -238,15 +246,23 @@ stages:
       run: dotnet.build
       config:
         project: $(vars:projectPath)
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
         configuration: $(args:configuration)
     - name: pack
       run: dotnet.pack
       config:
         project: $(vars:projectPath)
-        version: $(output:version:nextFullVersion)
+        version: $(output:version:nextVersion)
 
   release:
+    - name: gitTag
+      run: git.tag
+      condition: $(args:skipPush) == false
+      config:
+        tagName: "$(vars:versionPrefix)$(output:version:nextVersion)"
+    - name: pushTag
+      run: git.push
+      condition: $(args:skipPush) == false
     - name: createRelease
       run: gh.create-release
       condition: $(args:skipPush) == false
