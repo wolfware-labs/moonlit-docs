@@ -18,6 +18,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: node --test scripts/check-content.test.mjs
+      - run: node scripts/check-content.mjs
       - run: npm ci --no-fund --no-audit
       # The production tree only. The dev tree (semantic-release and the npm it bundles) never ships and
       # is not loaded by the release config, so Dependabot alerts cover it.
