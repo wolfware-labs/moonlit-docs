@@ -16,8 +16,15 @@ Moonlit is split across a few repositories under [wolfware-labs](https://github.
 | Repository | Contents |
 |---|---|
 | [`moonlit`](https://github.com/wolfware-labs/moonlit) | The CLI, the engine, and the plugin development kit (a Rust workspace). |
-| [`moonlit-plugins`](https://github.com/wolfware-labs/moonlit-plugins) | The first-party plugins (git, github, gitlab, semantic-release, slack, dotnet, docker, nodejs, moonlit), one crate each, depending only on the published `moonlit-pdk`. |
+| [`moonlit-plugins`](https://github.com/wolfware-labs/moonlit-plugins) | The first-party plugins (git, github, gitlab, semantic-release, slack, dotnet, docker, nodejs, moonlit), one crate each. |
+| [`moonlit-docs`](https://github.com/wolfware-labs/moonlit-docs) | The documentation site and cookbook recipes. |
 | [`setup-moonlit`](https://github.com/wolfware-labs/setup-moonlit) | The GitHub Action that installs the CLI on a runner. |
+
+## Cookbook Recipes
+
+To propose a recipe, add a Markdown page under `src/content/docs/cookbook/` in `moonlit-docs`. For a pipeline, include the complete `release.yml` and the permissions each plugin needs. Link to the recipe from the [cookbook index](../../cookbook/index.md) and add it to the sidebar in `astro.config.mjs`.
+
+Follow the [instructions for adding a page](https://github.com/wolfware-labs/moonlit-docs/blob/main/README.md#adding-a-page). Run `npm run build` in `moonlit-docs` to check the internal links before opening a pull request.
 
 ## Workspace Layout
 
@@ -25,12 +32,13 @@ The `moonlit` repository is a Rust workspace. The crate boundaries are hard boun
 
 ```
 moonlit/
-├── engine/       # moonlit-engine (lib): config parser, expression engine, resolvers, wasmtime host, pipeline runner, WIT contract
-├── cli/          # moonlit (bin): the clap command tree and terminal rendering
-├── pdk/          # moonlit-pdk (lib): the plugin development kit
-├── pdk-macros/   # moonlit-pdk-macros (proc-macro): the moonlit_plugin! macro
-├── fixtures/     # sample plugin crates used by the test suites (excluded from the workspace)
-└── Cargo.toml    # workspace manifest
+├── crates/
+│   ├── cli/          # moonlit: command-line interface and terminal output
+│   ├── engine/       # moonlit-engine: configuration, plugins and pipeline execution
+│   ├── pdk/          # moonlit-pdk: plugin development kit and WIT contract
+│   └── pdk-macros/   # moonlit-pdk-macros: the moonlit_plugin! macro
+├── fixtures/         # sample plugin crates outside the workspace
+└── Cargo.toml        # workspace manifest
 ```
 
 The CLI and engine share one version and ship together as the `moonlit` product; `moonlit-engine` is not published as a crate. The two PDK crates are versioned independently and published to crates.io.
