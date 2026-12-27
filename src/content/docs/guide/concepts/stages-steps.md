@@ -152,7 +152,7 @@ If `notify` fails here, Moonlit logs the error and continues with the next step.
 
 ## Example: Complete Pipeline
 
-Set `MOONLIT_GITHUB_TOKEN` on the host. Check out an up-to-date branch by name. You need permission to push it to `origin`. With a detached `HEAD`, `git push origin HEAD` has no branch to push to. The checkout needs the full history and all tags. Without the tags, the run computes `1.0.0` as if it were the first release.
+Set `MOONLIT_GITHUB_TOKEN` on the host. Check out an up-to-date branch by name. You need permission to push it to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](./sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant. With a detached `HEAD`, `git push origin HEAD` has no branch to push to. The checkout needs the full history and all tags. Without the tags, the run computes `1.0.0` as if it were the first release.
 
 The run tags the checked-out commit and pushes it before it creates the GitHub release. The `git.push` step pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline. If a run fails, read [Recover a failed release](../../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
 
