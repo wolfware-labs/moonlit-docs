@@ -12,6 +12,7 @@ A `dotnet.test` stage gates the release on a green test run, and `sr.generate-ch
 - A .NET project you want to package as a NuGet package, plus its test project
 - Git, a checkout with the full history and all tags, and permission to push to the `origin` remote. Without the tags, the pipeline treats the run as a first release and computes `1.0.0`. In GitHub Actions, set [`fetch-depth: 0`](../guide/github-actions.md#run-a-release-pipeline).
 - A NuGet API key with push permission on the target feed
+- .NET SDK 10.0.300 or later where the pipeline runs. `dotnet.push` passes the key in the `NUGET_API_KEY` environment variable. Older SDKs ignore it.
 - The `git`, `sr` (Semantic Release), and `dotnet` plugin references below
 
 ## `release.yml`
@@ -34,6 +35,7 @@ plugins:
       nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
+      env: ["NUGET_API_KEY"]
       filesystem: read-write
 
 stages:
@@ -104,7 +106,7 @@ stages:
 
 - Git needs `exec: ["git"]` and permission to push to `origin`. If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs). For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead. The plugin can also read each variable you grant.
 - Semantic Release uses the commit data from Git and needs no grants.
-- The .NET plugin runs `dotnet` and needs `filesystem: read-write` for test and package output under `.moonlit/`. The `push` step takes its API key from `nugetApiKey` and its source from `nugetSource`, which defaults to nuget.org.
+- The .NET plugin runs `dotnet` and needs `filesystem: read-write` for test and package output under `.moonlit/`. The `env: ["NUGET_API_KEY"]` grant lets the plugin set the API key on `dotnet`. The `push` step takes its API key from `nugetApiKey` and its source from `nugetSource`, which defaults to nuget.org.
 
 Programs the plugins launch [run natively with your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs), whatever the plugin's other grants.
 
@@ -128,13 +130,19 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 
 ### Release stage
 
-`dotnet.push` publishes the package to nuget.org with the configured API key. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
+`dotnet.push` publishes the package to nuget.org. It passes the configured API key to `dotnet` in `NUGET_API_KEY`. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
 
-:::caution[Protect the NuGet API key]
-The current .NET plugin passes the API key to `dotnet` as an argument, so other users on the host can see it during the push. Use an isolated runner and a short-lived key limited to this package.
-:::
+If the push fails, the message points to the cause.
+
+| Message contains | Fix |
+|---|---|
+| `setting 'NUGET_API_KEY' for 'dotnet' is not permitted` | Add `env: ["NUGET_API_KEY"]` to the `dotnet` plugin's `permissions` |
+| `dotnet did not read the API key` | Install .NET SDK 10.0.300 or later |
+| `Authentication error` | Check the key and its push permission |
 
 ## Run it
+
+Moonlit fills `$(NUGET_API_KEY)` from the `MOONLIT_NUGET_API_KEY` host variable.
 
 ```bash
 export MOONLIT_NUGET_API_KEY=your_nuget_api_key
@@ -143,6 +151,10 @@ moonlit run
 ```
 
 If a run fails, read [Recover a failed release](./index.md#recover-a-failed-release) before you run the pipeline again.
+
+:::caution[Use the `MOONLIT_` name]
+A plain `export NUGET_API_KEY=...` does not fill `$(NUGET_API_KEY)`. The `env` grant passes that plain variable to every `dotnet` command this plugin runs, including your project's build and test code. A `.env` file next to `release.yml` takes the plain name, but every program the pipeline runs can read it (see [Environment Variables and `.env`](../guide/concepts/configuration.md#environment-variables-and-env)). Use a short-lived key limited to this package.
+:::
 
 - [Dotnet Plugin](https://registry.moonlit.rs)
 - [Git Plugin](https://registry.moonlit.rs)

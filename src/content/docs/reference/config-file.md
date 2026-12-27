@@ -152,7 +152,7 @@ Anywhere in the file, `$(...)` resolves a path against the accumulated configura
 
 ```yaml
 config:
-  token: $(GITHUB_TOKEN)                     # environment variable
+  token: $(GITHUB_TOKEN)                     # MOONLIT_GITHUB_TOKEN, or GITHUB_TOKEN in .env
   branch: $(output:repo:branch)              # an earlier step's output
   configuration: $(BUILD_CONFIGURATION:Release)   # with a literal default
 ```
@@ -163,10 +163,10 @@ See [Configuration](../guide/concepts/configuration.md) for the full substitutio
 
 Run this example from the tip of the remote default branch. The checkout needs the full history and all tags; without the tags, the run computes `1.0.0` as if it were the first release. If the tag is new, `gh.create-release` uses that branch unless you set `targetCommitish`.
 
-Set `MOONLIT_GITHUB_TOKEN` and `MOONLIT_NUGET_API_KEY` on the host for the two publish steps. [Programs launched by plugins](../guide/concepts/sandboxing.md#programs-a-plugin-runs) run as your user. If a run fails, read [Recover a failed release](../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
+Set `MOONLIT_GITHUB_TOKEN` and `MOONLIT_NUGET_API_KEY` on the host for the two publish steps. The `publish` step needs .NET SDK 10.0.300 or later because `dotnet.push` passes the key to `dotnet` in `NUGET_API_KEY`. [Programs launched by plugins](../guide/concepts/sandboxing.md#programs-a-plugin-runs) run as your user. If a run fails, read [Recover a failed release](../cookbook/index.md#recover-a-failed-release) before you run the pipeline again.
 
 :::caution[Protect the NuGet API key]
-The current .NET plugin passes the API key to `dotnet` as an argument, so other users on the host can see it during the push. Use an isolated runner, short-lived credentials and a NuGet key limited to this package.
+Set only `MOONLIT_NUGET_API_KEY` for NuGet on the host. If you also set a plain `NUGET_API_KEY`, the `env` grant passes it to every `dotnet` command this plugin runs. Use short-lived credentials and a NuGet key limited to this package. The [NuGet recipe](../cookbook/nuget-release.md#run-it) has the details.
 :::
 
 ```yaml
@@ -202,6 +202,7 @@ plugins:
       nugetApiKey: $(NUGET_API_KEY)
     permissions:
       exec: ["dotnet"]
+      env: ["NUGET_API_KEY"]
       filesystem: read-write
 
 stages:
