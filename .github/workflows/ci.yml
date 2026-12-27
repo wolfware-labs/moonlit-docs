@@ -18,11 +18,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm ci --no-fund --no-audit
       - run: node --test scripts/check-content.test.mjs
       - run: node scripts/check-content.mjs
-      - run: npm ci --no-fund --no-audit
-      # Audit the production tree here. Dependabot also covers development tools
-      # such as semantic-release, its bundled npm and @astrojs/check.
+      # Audit only the production tree because development packages never ship in the image.
+      # Dependabot covers tools such as semantic-release, its bundled npm and @astrojs/check.
       - run: npm audit --omit=dev --audit-level=low
       - run: npm run typecheck
       # Fails on a dead internal link.
