@@ -12,6 +12,11 @@ Before you begin, make sure you have:
 - [Installed Moonlit](./installation.mdx), so that `moonlit version` prints its version banner
 - A Git repository with an `origin` remote (the example pipeline reads it)
 
+:::caution[Plugin availability]
+The first-party plugins are not published yet, so pipelines that reference them cannot run.
+We have not run the recipes against published plugins.
+:::
+
 ## Step 1: Create a Configuration File
 
 Create a file named `release.yml` in the root of your project with the following content:

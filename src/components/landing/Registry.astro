@@ -11,6 +11,11 @@ import { REGISTRY_URL } from '../../lib/site.mjs';
         Middlewares, config, outputs and required permissions are read straight from each published plugin,
         so the page always matches the version you pull.
       </p>
+      <p class="lede" role="note">
+        <strong>Plugin availability</strong><br />
+        The first-party plugins are not published yet, so pipelines that reference them cannot run.
+        We have not run the recipes against published plugins.
+      </p>
       <div class="actions">
         <a class="btn btn-primary" href={REGISTRY_URL}>
           Browse the registry

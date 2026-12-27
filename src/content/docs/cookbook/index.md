@@ -5,6 +5,11 @@ description: "Complete release.yml recipes for common Moonlit workflows: Docker 
 
 Practical, end-to-end `release.yml` recipes for common release workflows. Each recipe is a complete pipeline you can adapt directly, with a walkthrough of what every stage and step does.
 
+:::caution[Plugin availability]
+The first-party plugins are not published yet, so pipelines that reference them cannot run.
+We have not run the recipes against published plugins.
+:::
+
 ## Recipes
 
 - [Docker Deployment](./docker-deployment.md): version, build a multi-platform image, push it to a registry, and deploy it to a remote host.

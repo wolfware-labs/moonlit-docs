@@ -7,6 +7,11 @@ Almost everything Moonlit does at build time comes from a plugin. The engine its
 work and passes values around. This page covers what a plugin is, how it gets loaded, and what the
 sandbox around it allows.
 
+:::caution[Plugin availability]
+The first-party plugins are not published yet, so pipelines that reference them cannot run.
+We have not run the recipes against published plugins.
+:::
+
 ## What Are Plugins?
 
 A Moonlit plugin is a WebAssembly component built for WASI Preview 2 and the component model, and it
@@ -131,10 +136,11 @@ Both go through `$(...)` substitution against the configuration accumulated up t
 
 ## Official Plugins
 
-Moonlit ships first-party plugins for the tasks most releases need: Git, GitHub, GitLab, semantic
-versioning, .NET, Node.js, Docker, and Slack, among others. The
-[plugin registry](https://registry.moonlit.rs) lists them all, with each plugin's middlewares, config, and
-outputs read from the plugin package itself.
+The [moonlit-plugins repository](https://github.com/wolfware-labs/moonlit-plugins) contains the
+source for Moonlit's first-party plugins, including Git, GitHub, GitLab, semantic versioning,
+.NET, Node.js, Docker, and Slack. For each published plugin, the
+[plugin registry](https://registry.moonlit.rs) reads the middlewares, config, and outputs from
+the plugin package.
 
 ## Next Steps
 
