@@ -105,11 +105,11 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 
 `sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
 
-`sr.calculate-version` reads the parsed commits from `sr.analyze`. The [empty default](../guide/concepts/configuration.md#default-values) selects the initial version when no tag matches. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. When no tag matches, `git.latest-tag` returns an [empty tag name](../guide/concepts/configuration.md#default-values), so `sr.calculate-version` uses its initial version. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
 
 ### Release stage
 
-1. `gitlab.related-items` matches the SHAs from `git.commits` against merge and squash commits, then looks up the issues those merge requests close.
+1. `gitlab.related-items` matches the SHAs from `git.commits` against merge and squash commits, then looks up the issues those merge requests close. On success, it publishes `mrs` and `issues` as lists. A list with no matches is `[]`.
 2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
 3. `gitlab.create-release` publishes the GitLab release for the pushed tag. For each supplied merge request and issue, it tries to post a comment and add the `released` label. If one of those requests fails, the plugin logs a warning and continues.
 4. `gitlab.write-variables` appends `RELEASE_URL` to `moonlit.env`. Use that file with GitLab CI's `artifacts:reports:dotenv` to pass the URL to later jobs.

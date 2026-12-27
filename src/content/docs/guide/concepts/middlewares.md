@@ -79,7 +79,7 @@ record middleware-result {
 - `warnings` are logged against the step. This is also how a denied capability surfaces (see [Sandboxing](./sandboxing.md)).
 - `output` is a set of key/value pairs the engine flattens into the accumulator under `output:<stepName>:<key>`, where later steps can read them straight away with `$(output:stepName:key)`.
 
-When the `tag` step above matches `v1.4.0`, `$(output:tag:name)` gives `1.4.0` and `$(output:tag:fullName)` keeps the full tag `v1.4.0`. Read the commit SHA with `$(output:tag:commitSha)`. If no tag matches, the step returns no keys. See [Default Values](./configuration.md#default-values) for handling a missing output.
+When the `tag` step above matches `v1.4.0`, `$(output:tag:name)` gives `1.4.0` and `$(output:tag:fullName)` keeps the full tag `v1.4.0`. Read the commit SHA with `$(output:tag:commitSha)`. If no tag matches, the step warns and returns an empty string for each of the three keys. See [Default Values](./configuration.md#default-values) for how the recipes pass the tag name to `sr.calculate-version`.
 
 ## Middlewares and the Sandbox
 

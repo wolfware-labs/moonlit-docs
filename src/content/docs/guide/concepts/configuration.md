@@ -97,7 +97,9 @@ back unchanged.
 
 Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too.
 
-For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match. If the step returns no outputs, both lookups fail and the result is the word `name`. Use `$(output:tag:name:)` for `baseVersion`. The trailing colon gives an empty default so `sr.calculate-version` uses its initial version, `1.0.0`, on the first release. A checkout without tags looks the same as a first release, so fetch the full history and all tags before you run a release pipeline.
+For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match and an empty string when it finds none. The `name` key exists in both cases.
+
+The recipes use `$(output:tag:name:)` for `baseVersion`. If the `tag` step publishes no outputs, the trailing colon supplies an empty default. Without that colon, both lookups would fail and Moonlit would use the word `name`. With an empty `baseVersion`, `sr.calculate-version` uses its initial version, `1.0.0` by default. A checkout without tags looks the same as a first release, so fetch the full history and all tags before you run a release pipeline.
 
 ```yaml
 config:

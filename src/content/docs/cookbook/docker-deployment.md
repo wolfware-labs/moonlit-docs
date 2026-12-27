@@ -115,7 +115,7 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 
 `sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
 
-`sr.calculate-version` reads the parsed commits from `sr.analyze`. The [empty default](../guide/concepts/configuration.md#default-values) selects the initial version when no tag matches. The second `haltIf` stops the pipeline if there is no new version.
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. When no tag matches, `git.latest-tag` returns an [empty tag name](../guide/concepts/configuration.md#default-values), so `sr.calculate-version` uses its initial version. The second `haltIf` stops the pipeline if there is no new version.
 
 ### Publish stage
 

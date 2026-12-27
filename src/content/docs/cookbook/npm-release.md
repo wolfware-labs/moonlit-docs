@@ -130,7 +130,7 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 
 `sr.analyze` counts every commit here, including messages it classifies as `unknown`. The first `haltIf` stops the pipeline when there are no commits.
 
-`sr.calculate-version` reads the parsed commits from `sr.analyze`. The [empty default](../guide/concepts/configuration.md#default-values) selects the initial version when no tag matches. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
+`sr.calculate-version` reads the parsed commits from `sr.analyze`. When no tag matches, `git.latest-tag` returns an [empty tag name](../guide/concepts/configuration.md#default-values), so `sr.calculate-version` uses its initial version. The second `haltIf` stops the pipeline if there is no new version. `sr.generate-changelog` groups the commits into categories.
 
 ### Build stage
 
@@ -148,9 +148,9 @@ The plugin writes the token to `.moonlit/npm-push/.npmrc`. The file gets the per
 
 ### Release stage
 
-1. `gh.related-items` uses the commit details from `git.commits` to find merged pull requests and the issues they close.
+1. `gh.related-items` uses the commit details from `git.commits` to find merged pull requests and the issues they close. On success, it publishes `pullRequests` and `issues` as lists. A list with no matches is `[]`.
 2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
-3. `gh.create-release` publishes the GitHub release for the pushed tag. It tries to comment on each supplied pull request and issue. If one of those requests fails, the plugin logs a warning and continues.
+3. `gh.create-release` publishes the GitHub release for the pushed tag. It tries to comment on up to 100 items in total, starting with pull requests and then issues. It warns if it skips any items. If a comment fails, the plugin logs a warning and continues.
 
 ## Run it
 
