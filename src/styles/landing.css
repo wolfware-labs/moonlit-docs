@@ -114,6 +114,10 @@ a:hover {
   font: 400 13px/1.75 var(--font-mono);
   color: var(--text);
 }
+.snippet-oci {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .snippet .k {
   color: var(--code-key);
 }
