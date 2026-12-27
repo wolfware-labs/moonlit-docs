@@ -14,19 +14,20 @@ const sandbox = `${docs}/guide/concepts/sandboxing.md`;
 const npm = `${docs}/cookbook/npm-release.md`;
 const page = `${docs}/cookbook/example.mdx`;
 const registry = 'src/components/landing/Registry.astro';
+const warning = 'This pipeline uses `nextVersion` everywhere and never `nextFullVersion`.';
+const push = '```yaml\n  run: git.push\n```';
+const recovery = '[Recover](./index.md#recover-a-failed-release)';
+const grant = '[Git grants](../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs)';
+const heading = '### Granting a variable a tool needs';
+const example = `${docs}/cookbook/docker.md`;
 const site = {
   [registry]: notice,
   [cookbook]: `${notice}\n## Recover a failed release\ngit ls-remote origin\n`,
   [`${docs}/guide/concepts/plugins.md`]: notice,
   [`${docs}/guide/quick-start.md`]: notice,
-  [sandbox]: '### Granting a variable a tool needs\nGCONV_PATH\n',
+  [sandbox]: ['GCONV_PATH', heading, 'Grant `SSH_AUTH_SOCK` or `GIT_ASKPASS`.'].join('\n'),
+  [example]: `${recovery}\n${push.replace('git.push', 'docker.build-and-push')}`,
 };
-const warning = 'This pipeline uses `nextVersion` everywhere and never `nextFullVersion`.';
-const push = '```yaml\n  run: git.push\n```';
-const recovery = '[Recover](./index.md#recover-a-failed-release)';
-const grant = "If you use an SSH agent, add `SSH_AUTH_SOCK` to Git's [environment grant]"
-  + '(../guide/concepts/sandboxing.md#granting-a-variable-a-tool-needs).\n'
-  + 'For an HTTPS helper that relies on `GIT_ASKPASS`, grant that name instead.';
 
 function run(t, files) {
   const cwd = mkdtempSync(join(tmpdir(), 'check-content-'));
@@ -66,8 +67,6 @@ for (const [text, hint] of [
   ['GCONV_PATH', 'Keep GCONV_PATH'],
   ['your own access', 'Link to the sandbox guide'],
   ['loader variables', 'Replace "loader variable"'],
-  ['as an argument', 'Explain how the NuGet key'],
-  ['other users on the host', 'Explain how the NuGet key'],
   ['targetCommitish', 'Describe how the pipeline tags'],
   ['tip of the remote default branch', 'Describe how the pipeline tags'],
   ['exec: ["git", "sh"]', 'Remove the "sh" grant'],
@@ -115,26 +114,97 @@ test('a missing notice file fails even when the other copies remain', (t) => {
   assert.ok(result.stderr.includes(`${registry}:1: Include the plugin availability notice`), result.stderr);
 });
 
-test('a quoted push and a wrapped grant with both real links pass', (t) => {
-  passes(t, { [page]: [grant, recovery, '~~~yml', '- run: "git.push" # push tags', '~~~'].join('\r\n') });
+test('a tree with only an imported pipeline reports zero push pages', (t) => {
+  const result = run(t, { ...site, [example]: '<Code code={pipeline} />', 'src/release.yml': 'run: git.push' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /0 push pages/);
+});
+
+test('counts distinct push pages, including quoted fields and multiple fences', (t) => {
+  const result = run(t, {
+    ...site,
+    [page]: [grant, recovery, push, '~~~yml', '- run: "git.push" # push tags', '~~~'].join('\r\n'),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /\b2 push pages\b/);
+});
+
+test('a quoted push needs grant advice', (t) => {
+  fails(t, { [page]: ['~~~yml', '- run: "git.push" # tags', '~~~', recovery].join('\r\n') }, page, 2, 'Link to the sandbox');
 });
 
 test('comments, shell commands and other steps do not count as pushes', (t) => {
   passes(t, { [page]: '```yaml\n# run: git.push\nrun: git.latest-tag\n```\n```sh\nrun: git.push\n```' });
 });
 
+test('a link to the grant section is enough without copied instructions', (t) => {
+  passes(t, { [page]: `${push}\nSee ${grant}.\n${recovery}` });
+});
+
 for (const [name, prose] of [
-  ['no explanation', ''],
-  ['SSH only', grant.split('\n')[0]],
-  ['HTTPS only', grant.split('\n')[1]],
-  ['Docker grant', grant.replace("Git's", "Docker's")],
-  ['unrelated names', 'SSH_AUTH_SOCK and GIT_ASKPASS'],
+  ['no link', ''],
+  ['names alone', 'SSH_AUTH_SOCK and GIT_ASKPASS'],
   ['wrong grant page', grant.replace('sandboxing.md', 'plugins.md')],
+  ['wrong grant section', grant.replace('granting-a-variable-a-tool-needs', 'denied-access')],
   ['comment', `<!-- ${grant} -->`],
-  ['code only', ['```text', grant, '```'].join('\n')],
+  ['image', `!${grant}`],
+  ['inline code', '`' + grant + '`'],
+  ['indented code', `    ${grant}`],
+  ['code span with two backticks', '``' + grant + '``'],
+  ['fenced code', ['```text', grant, '```'].join('\n')],
 ]) {
-  test(`git.push needs the Git grant in prose: ${name}`, (t) => {
-    fails(t, { [page]: `${push}\n${prose}\n${recovery}` }, page, 2, 'Explain the Git environment grant');
+  test(`git.push needs a grant link in prose: ${name}`, (t) => {
+    fails(t, { [page]: `${push}\n${prose}\n${recovery}` }, page, 2, 'Link to the sandbox');
+  });
+}
+
+test('the sandbox page and the linked heading must exist', (t) => {
+  const { [sandbox]: omitted, ...files } = site;
+  const result = run(t, files);
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes(`${sandbox}:1: Include the grant section`), result.stderr);
+  fails(t, { [sandbox]: '### Other\nSSH_AUTH_SOCK GIT_ASKPASS' }, sandbox, 1, 'Include the grant section');
+});
+
+for (const [missing, other] of [['SSH_AUTH_SOCK', 'GIT_ASKPASS'], ['GIT_ASKPASS', 'SSH_AUTH_SOCK']]) {
+  test(`image labels and URLs cannot supply ${missing}`, (t) => {
+    const section = [heading, other, `![${missing}](image.png)`, `[more](./${missing})`];
+    fails(t, { [sandbox]: section.join('\n') }, sandbox, 1, `Name ${missing}`);
+  });
+  test(`the grant section must name ${missing} in prose`, (t) => {
+    const section = [
+      missing, heading, other, `<!-- ${missing} -->`,
+      '```yaml', `env: ["${missing}"]`, '```', '## Next', missing,
+    ];
+    fails(t, { [sandbox]: section.join('\n') }, sandbox, 2, `Name ${missing}`);
+    fails(t, { [sandbox]: [heading, other, '### Peer', missing].join('\n') }, sandbox, 1, `Name ${missing}`);
+  });
+}
+
+for (const phrase of ['as an argument', 'other users on the host']) {
+  test(`check "${phrase}" only on dotnet.push pages`, (t) => {
+    passes(t, { [page]: phrase });
+    const publish = push.replace('git.push', 'dotnet.push');
+    fails(t, { [page]: `${phrase}\n${recovery}\n${publish}` }, page, 1, 'Explain how the NuGet key');
+  });
+}
+
+test('language attributes, comments and neighboring lists are not shell grants', (t) => {
+  passes(t, {
+    [page]: '<Code lang="sh" />\nUse "sh" as a language.\n# exec: ["sh"]\nexec: ["git"] # "sh"\n'
+      + 'exec:\n  - git\n  # - sh\nenv:\n  - "sh"\nexec: ["shell", "bash"]',
+  });
+});
+
+for (const [list, line] of [
+  ['exec: [sh, git]', 1],
+  ["exec: ['sh']", 1],
+  ['exec: [git,\n  "sh",\n  docker]', 2],
+  ['exec:\n  - git\n  - "sh" # shell', 3],
+  ['exec:\n  # first item\n  - sh', 3],
+]) {
+  test(`recognizes a shell grant in ${JSON.stringify(list)}`, (t) => {
+    fails(t, { [page]: list }, page, line, 'Remove the "sh" grant');
   });
 }
 
@@ -147,7 +217,7 @@ for (const step of ['git.push', 'dotnet.push', 'nodejs.push', 'docker.build-and-
 }
 
 test('a grant on a different page cannot satisfy a push', (t) => {
-  fails(t, { [page]: `${push}\n${recovery}`, [npm]: grant }, page, 2, 'Explain the Git environment grant');
+  fails(t, { [page]: `${push}\n${recovery}`, [npm]: grant }, page, 2, 'Link to the sandbox');
 });
 
 test('a root-relative link cannot point to the adjacent cookbook index', (t) => {

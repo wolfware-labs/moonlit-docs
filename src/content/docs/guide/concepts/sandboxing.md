@@ -126,6 +126,8 @@ plugins:
       env: ["SSH_AUTH_SOCK"]
 ```
 
+For HTTPS, grant `GIT_ASKPASS` if Git uses it to find the helper that prompts for credentials.
+
 The engine does not check a program's arguments, and many programs run other commands when told
 to: `git` through `-c` options, aliases, and hooks, `docker` through `run -v`, `dotnet` through
 build tasks, `npm` through scripts, and any shell or interpreter (`sh`, `python`, `node`) by
