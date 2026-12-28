@@ -61,8 +61,7 @@ the platform equivalent on macOS and Windows, laid out like this:
 └── refs/<hash>.json        # OCI tag -> digest resolution, with a timestamp for the TTL
 ```
 
-Moonlit trims surrounding whitespace from the plugin URL. The scheme determines how Moonlit
-looks up the plugin.
+The scheme determines how Moonlit looks up the plugin.
 
 - **OCI** uses the manifest digest with a hyphen in place of the colon. For example,
   `sha256:<hex>` becomes `sha256-<hex>`. Two tags that resolve to the same manifest share a plugin.
