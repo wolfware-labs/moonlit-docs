@@ -81,8 +81,18 @@ function checkNotice(file, prose) {
 const pushSteps = new Set(['git.push', 'dotnet.push', 'nodejs.push', 'docker.build-and-push']);
 const github = /^oci:\/\/registry\.moonlit\.rs\/wolfware\/github(?::[\w][\w.-]{0,127}|@sha256:[\da-fA-F]{64})$/;
 
-function shellGrants(doc, runs) {
+// Mirrors the release file: stages maps each name to a list of steps, and only a step's own run executes.
+function stepRuns(doc) {
+  const stages = doc.get('stages');
+  if (!isMap(stages)) return [];
+  return stages.items.flatMap(({ value: steps }) => isSeq(steps)
+    ? steps.items.filter(isMap).map(step => step.get('run'))
+    : []);
+}
+
+function shellGrants(doc) {
   const allowed = new Set();
+  const runs = new Set(stepRuns(doc));
   const plugins = doc.get('plugins');
   if (!isSeq(plugins)) return allowed;
   for (const plugin of plugins.items) {
@@ -90,7 +100,7 @@ function shellGrants(doc, runs) {
     const name = plugin.get('name');
     const url = plugin.get('url');
     if (typeof name !== 'string' || !name || typeof url !== 'string' || !github.test(url)) continue;
-    if (runs.has(`${name}.write-variables`)) allowed.add(plugin.getIn(['permissions', 'exec']));
+    if (runs.has(`${name}.write-variables`)) allowed.add(plugin.getIn(['permissions', 'exec'], true));
   }
   return allowed;
 }
@@ -104,29 +114,27 @@ function checkYaml(file, block, pushes) {
       report(file, line(error.pos[0]), `Invalid YAML: ${error.message}`);
       return;
     }
-    const runs = new Set();
-    const lists = [];
+    const grants = [];
     visit(doc, {
       Pair(_, { key, value }) {
         if (!isScalar(key) || !['run', 'baseVersion', 'exec'].includes(key.value)) return;
         if (isAlias(value)) {
           report(file, line(value.range[0]), `Unsupported YAML alias for ${key.value}. Use the value directly.`);
-        } else if (key.value === 'run' && isScalar(value)) {
-          runs.add(value.value);
-          if (pushSteps.has(value.value)) pushes.push({ step: value.value, line: line(key.range[0]) });
+        } else if (key.value === 'run' && isScalar(value) && pushSteps.has(value.value)) {
+          pushes.push({ step: value.value, line: line(key.range[0]) });
         } else if (key.value === 'baseVersion' && isScalar(value) && value.value === '$(output:tag:name)') {
           report(file, line(key.range[0]), 'Use $(output:tag:name:) for an empty fallback.');
-        } else if (key.value === 'exec' && isSeq(value)) {
-          lists.push(value);
+        } else if (key.value === 'exec') {
+          grants.push(value);
         }
       },
     });
-    const allowed = shellGrants(doc, runs);
-    for (const list of lists) {
-      for (const item of list.items) {
+    const allowed = shellGrants(doc);
+    for (const grant of grants) {
+      for (const item of isSeq(grant) ? grant.items : [grant]) {
         if (isAlias(item)) {
           report(file, line(item.range[0]), 'Unsupported YAML alias in exec. List the program directly.');
-        } else if (isScalar(item) && item.value === 'sh' && !allowed.has(list)) {
+        } else if (isScalar(item) && item.value === 'sh' && !allowed.has(grant)) {
           report(file, line(item.range[0]), 'Remove the "sh" grant unless this GitHub plugin runs write-variables.');
         }
       }

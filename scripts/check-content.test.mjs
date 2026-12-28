@@ -400,6 +400,7 @@ for (const [name, content] of [
   ['a plugin name outside a mapping', 'plugins: [gh]'],
   ['an alias in a URL', 'a: &x one\nurl: *x'],
   ['keys without values', '- { run }\n- { baseVersion }\n- { exec }\n- run:\n- exec:\n- baseVersion:'],
+  ['push step names in exec and baseVersion', '- exec: git.push\n- baseVersion: git.push'],
   ['a run list and scalar exec values', '- run: ["sh"]\n- exec: git\n- exec: $(output:tag:name)'],
 ]) {
   test(`ignores ${name} in YAML`, (t) => {
@@ -602,6 +603,74 @@ for (const [name, step] of [['5', '5.write-variables'], ["''", '.write-variables
     fails(t, { [page]: yaml(plugin(name, github + ':1.0.0', step)) }, page, 6, 'Remove the "sh" grant');
   });
 }
+
+const githubPlugin = [
+  'plugins:',
+  '  - name: gh',
+  '    url: ' + github + ':1.0.0',
+  '    permissions:',
+  '      exec: ["sh"]',
+];
+const release = ['stages:', '  release:'];
+const otherStep = [...release, '    - run: gh.create-release'];
+
+for (const [reason, lines] of [
+  ['a run in plugin config', ['    config:', '      run: gh.write-variables', ...otherStep]],
+  ['a run in step config', [...otherStep, '      config:', '        run: gh.write-variables']],
+  ['a step list in step config', [...otherStep, '      config:', '        steps:', '          - run: gh.write-variables']],
+  ['a run in variables', [...otherStep, 'variables:', '  run: gh.write-variables']],
+  ['a mapping instead of a step list', [...release, '    run: gh.write-variables']],
+  ['a list instead of a stage mapping', ['stages:', '  - run: gh.write-variables']],
+  ['a run directly under stages', ['stages:', '  run: gh.write-variables']],
+  ['an alias for a write step', ['shared: &step', '  run: gh.write-variables', ...release, '    - *step']],
+  ['a string instead of a step', [...release, '    - gh.write-variables']],
+  ['a list instead of a middleware name', [...release, '    - run: [gh.write-variables]']],
+  ['a write step name alone', [...release, '    - name: gh.write-variables', '      run: gh.create-release']],
+  ['no stages key', []],
+  ['no value for stages', ['stages:']],
+  ['no value for the release stage', release],
+]) {
+  test(`refuses sh with ${reason}`, (t) => {
+    fails(t, { [page]: yaml([...githubPlugin, ...lines].join('\n')) }, page, 6, 'Remove the "sh" grant');
+  });
+}
+
+const writeStages = [
+  'stages:',
+  '  prepare: []',
+  '  build:',
+  '    - run: gh.create-release',
+  '  release:',
+  '    - run: gh.create-release',
+  '    - name: export',
+  '      condition: "true"',
+  '      config: {}',
+  '      run: gh.write-variables',
+];
+
+for (const [where, lines] of [
+  ['after', [...githubPlugin, ...writeStages]],
+  ['before', [...writeStages, ...githubPlugin]],
+]) {
+  test(`allows sh for a later write step when stages come ${where} plugins`, (t) => {
+    passes(t, { [page]: yaml(lines.join('\n')) });
+  });
+}
+
+for (const [content, line] of [
+  ['exec: sh', 2],
+  ['permissions:\n  exec: "sh"', 3],
+  [plugin('gh', github + ':1.0.0', 'gh.create-release').replace('["sh"]', 'sh'), 6],
+]) {
+  test(`refuses a scalar sh grant on line ${line} without a write step`, (t) => {
+    fails(t, { [page]: yaml(content) }, page, line, 'Remove the "sh" grant');
+  });
+}
+
+test('allows a scalar sh grant for gh.write-variables', (t) => {
+  const content = plugin('gh', github + ':1.0.0', 'gh.write-variables').replace('["sh"]', 'sh');
+  passes(t, { [page]: yaml(content) });
+});
 
 test('write-variables cannot authorize a neighboring exec list', (t) => {
   const own = plugin('gh', github + ':1.0.0', 'gh.write-variables');
