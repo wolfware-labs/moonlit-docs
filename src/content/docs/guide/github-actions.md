@@ -52,6 +52,8 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
+  issues: write
 
 jobs:
   release:
@@ -65,6 +67,14 @@ jobs:
         env:
           MOONLIT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
+
+The [GitHub](../cookbook/semantic-release-github.md) and [npm](../cookbook/npm-release.md) recipes use these `GITHUB_TOKEN` permissions.
+
+- `git.push` needs `contents: write` to push the branch and tags. `gh.create-release` needs it to publish the release.
+- `gh.related-items` uses `pull-requests: read` to list pull requests and `issues: read` to look up the issues they close. Each write permission includes read access.
+- The recipes pass both lists to `gh.create-release`. The example grants `pull-requests: write` and `issues: write` so it can [comment](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment) on both kinds of items and [add labels](https://docs.github.com/en/rest/issues/labels#add-labels-to-an-issue) if you set `label`.
+
+If you only look up related items, set `pull-requests` and `issues` to `read`. If you skip the lookup and pass neither list to `gh.create-release`, omit both permissions.
 
 `fetch-depth: 0` matters: pipelines that read commit history to decide a version need the full history, and a shallow clone silently gives them the wrong answer.
 
