@@ -67,7 +67,8 @@ looks up the plugin.
   `sha256:<hex>` becomes `sha256-<hex>`. Two tags that resolve to the same manifest share a plugin.
 - **HTTP and HTTPS** use `url-<hex>`. Moonlit computes the lowercase SHA-256 hex string from the
   full URL, including the scheme and query string, before following any redirects. If you replace
-  the file at the same URL, Moonlit keeps using the cached copy.
+  the file at the same URL, Moonlit keeps using the cached copy. The key is not a content check:
+  unlike an OCI pull, an HTTP or HTTPS download gets no digest verification.
 - **Local files** (`file://`) load directly from disk without a cache entry.
 
 For an OCI tag, Moonlit saves the manifest digest and resolution time separately in
