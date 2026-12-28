@@ -77,6 +77,10 @@ Pass the path with `-f` or `--file-path`, or use `moonlit run` or `moonlit valid
 
 **Fix**: A step's `run:` must be exactly `pluginName.middlewareName`, split on the first `.`, with both halves non-empty. See [Step Properties](./config-file.md#step-properties).
 
+### Invalid CPU time limit
+
+`Invalid cpuTimeLimit value: 0s. Expected a duration above zero, such as '90s' or '10m'.` is a configuration error (exit 2). Use a positive duration with a unit. Omit the field to use the 15-minute default.
+
 ### Unknown Plugin or Middleware
 
 **Symptom**: `No plugin is declared with the alias '<name>'.` or `The plugin does not export a middleware named '<name>'.`
@@ -133,9 +137,9 @@ A plugin built for a different contract also causes exit 3. Moonlit reports the 
 
 ### Step Timed Out or Plugin Unavailable
 
-**Symptom**: `Step '<name>' timed out after <duration>`, or `Plugin '<name>' unavailable after an earlier failure in this run.`
-
-**Fix**: A step that exceeds `--step-timeout` aborts the run outright, even with `continueOnError`, because the interrupted plugin instance cannot be reused. Likewise, once a plugin traps, every later step targeting the same plugin fails fast rather than running against a broken instance. Raise the timeout, or fix the underlying failure.
+- `it reached its CPU time limit of 15m` means the plugin used up its computing time. Check for a loop. If the step needs more time, set [`cpuTimeLimit: 20m`](./config-file.md#step-properties) alongside `run`. Waiting for a program or the network does not count.
+- `Step '<name>' timed out after <duration>` means the elapsed time ran out, including waits. Check the program or service the step was waiting for. Adjust `--step-timeout` if needed. This timeout stops the run even with `continueOnError: true`.
+- `Plugin '<name>' unavailable after an earlier failure in this run.` means the instance can no longer serve calls. Look for an earlier trap or CPU time limit error. With `continueOnError: true`, steps that use other plugins can still run.
 
 ### Duplicate Output Key
 

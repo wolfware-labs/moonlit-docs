@@ -29,6 +29,7 @@ stages:                     # ordered map<stageName, array<Step>>
       condition: string
       haltIf: string
       continueOnError: boolean
+      cpuTimeLimit: duration
       config: { ... }
 ```
 
@@ -79,9 +80,9 @@ The three list keys also accept a single string in place of a list. A `permissio
 
 | Scheme | Meaning | Example |
 |---|---|---|
-| `oci://` | An OCI artifact, the default way to distribute and consume plugins. | `oci://registry.moonlit.rs/wolfware/git:1.0.0` |
+| `oci://` | An OCI artifact, the default way to distribute and consume plugins. Moonlit caches it by manifest digest. | `oci://registry.moonlit.rs/wolfware/git:1.0.0` |
 | `file://` | A local component file, for plugin development. Must point to an existing `.wasm` file. | `file:///home/me/plugin/target/wasm32-wasip2/release/my_plugin.wasm` |
-| `http://` / `https://` | A remote component file, downloaded and cached by URL hash. | `https://example.com/plugins/my-plugin.wasm` |
+| `http://` / `https://` | A remote component file. Its [cache key](./plugin-system.md#the-content-cache) is `url-<hex>`, where `<hex>` is the SHA-256 hash of the full URL. | `https://example.com/plugins/my-plugin.wasm` |
 
 Any other scheme, or a URL with no scheme at all, fails with `Invalid plugin url: <value>. Expected an absolute URL with scheme 'oci', 'file', 'http', or 'https'.`
 
@@ -114,7 +115,10 @@ Each step within a stage has:
 | `condition` | string | No | An expression; the step is skipped when it evaluates to anything other than `true`. |
 | `haltIf` | string | No | An expression; the pipeline stops cleanly after this step when it evaluates to `true`. Unlike `condition`, a `haltIf` that fails to evaluate **fails the step**. |
 | `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
+| `cpuTimeLimit` | duration | No, default `15m` | How long the plugin may compute during this step. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. Waiting for a program, the network or a timer does not count. |
 | `config` | map\<string, any\> | No | Step-level configuration, merged over the accumulated configuration and `$(...)`-substituted at run time. |
+
+Set `cpuTimeLimit` alongside `run`. Moonlit reads the duration when it parses the file, before variable substitution. A value of `0s` or a number without a unit fails validation. To limit elapsed time as well, pass [`--step-timeout`](./cli.md#moonlit-run).
 
 This excerpt follows `git.repo-context` (named `repo`), `git.latest-tag` (named `tag`), `git.commits` and an `sr.analyze` step that found at least one commit.
 
@@ -123,6 +127,7 @@ stages:
   analyze:
     - name: version
       run: sr.calculate-version
+      cpuTimeLimit: 20m
       haltIf: "!output.version.hasNewVersion"
       config:
         branch: $(output:repo:branch)
@@ -148,7 +153,7 @@ Inside the free-form `config:` blocks, none of this applies: keys are arbitrary,
 
 ## `$(...)` Value Substitution
 
-Anywhere in the file, `$(...)` resolves a path against the accumulated configuration (environment, `variables`/`arguments`, plugin config, and prior steps' outputs):
+In `config:` blocks, `$(...)` resolves a path against the accumulated configuration. This includes the environment, `variables`, `arguments`, plugin config and prior steps' outputs.
 
 ```yaml
 config:
@@ -157,7 +162,7 @@ config:
   configuration: $(BUILD_CONFIGURATION:Release)   # with a literal default
 ```
 
-See [Configuration](../guide/concepts/configuration.md) for the full substitution, layering, and condition-expression rules; they apply identically wherever `$(...)` appears in this file.
+See [Configuration](../guide/concepts/configuration.md) for the full substitution, layering, and condition-expression rules.
 
 ## Complete Example
 

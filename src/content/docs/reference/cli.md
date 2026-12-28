@@ -3,7 +3,7 @@ title: Command Line Interface
 description: "Run and validate pipelines, find and manage plugins, and sign in to registries with the Moonlit CLI"
 ---
 
-Use `moonlit` to run a pipeline, check a release file or manage the plugins it uses. This page covers the commands and flags in Moonlit 6.0.1.
+Use `moonlit` to run a pipeline, check a release file or manage the plugins it uses.
 
 ## Synopsis
 
@@ -38,8 +38,10 @@ moonlit run [-f|--file-path <path>] [-s|--stages <name>]... [-a|--arg <key=value
 | `-s`, `--stages <name>` | Run only the named stage(s). Repeatable and/or comma-separated (`-s build,test` and `-s build -s test` are equivalent). Stage names are matched case-insensitively. Default: all stages. |
 | `-a`, `--arg <key=value>` | Set a pipeline argument, overriding the same key under the YAML's `arguments:` section. Repeatable. Split on the first `=`, so the value may itself contain `=`. An entry without an `=`, or with an empty key, is rejected at argument-parsing time with `expected key=value, got '<value>'`. |
 | `--offline` | Fail on a plugin cache miss instead of pulling from the network. |
-| `--step-timeout <duration>` | Per-step timeout, for example `300s` or `1m30s` ([humantime](https://docs.rs/humantime) syntax). No timeout by default. A step that exceeds it aborts the whole run, regardless of `continueOnError`, because the plugin's instance cannot be reused after being interrupted. |
+| `--step-timeout <duration>` | Limit elapsed time for each step, including waits. Use [humantime](https://docs.rs/humantime) syntax such as `300s` or `1m30s`. By default there is no elapsed time limit. If this timeout expires, the run stops even with `continueOnError: true`. |
 | `--dry-run` | Load and validate the pipeline, resolving plugins and verifying middleware references, without executing any step. It runs the same plugin code as [`moonlit validate`](#moonlit-validate). |
+
+Each plugin call has a separate CPU time limit of 15 minutes. Set [`cpuTimeLimit`](./config-file.md#step-properties) on a step to change how long its plugin may compute. Waiting for a program, the network or a timer does not count toward that limit.
 
 Examples:
 
@@ -118,7 +120,7 @@ moonlit add acme/greeting --name hello
 Moonlit shows the permissions the plugin requests, asks which optional ones to grant, then shows the file changes for confirmation. If stdin is not a terminal, `add` requires `--yes` even when the plugin requests no permissions. With `--yes` alone it skips all optional grants.
 
 :::caution[What runs before you approve a change]
-`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
+`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. Moonlit allows [five seconds per call](./plugin-system.md#instance-lifecycle) when reading plugin metadata. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
 :::
 
 ## `moonlit update`
@@ -291,10 +293,10 @@ Lists cached plugin artifacts: source reference, digest, size, and middleware co
 
 ### `moonlit cache clean`
 
-Removes all cached content and reports how much was freed:
+Removes cached plugins and tag references. If an earlier release left an `oci` folder in the cache, `moonlit cache clean` removes it too and includes its size in the bytes freed.
 
-```
-Removed 4 plugins, 9 blobs, 3 refs; freed 18874368 bytes.
+```text
+Removed 4 plugins, 3 refs; freed 18874368 bytes.
 ```
 
 ## Exit Codes

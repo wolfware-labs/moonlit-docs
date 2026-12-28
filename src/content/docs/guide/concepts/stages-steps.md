@@ -67,6 +67,8 @@ Each step has:
   true.
 - `continueOnError` is optional and defaults to `false`. It decides whether the pipeline carries on
   when this step fails.
+- `cpuTimeLimit` sets how long the plugin may compute in this step. The default is 15 minutes.
+  Set `cpuTimeLimit: 20m` alongside `run` to give just this step more time.
 - `config` is optional, and holds the configuration passed to the middleware. Scalars stay strings
   until the middleware binds them.
 
@@ -78,11 +80,17 @@ For each step, in order, the engine:
 2. Reports progress
 3. Evaluates `condition`, skipping the step if it's falsy
 4. Merges the step's `config` over the accumulated configuration, applying `$(...)` substitution
-5. Calls the plugin's middleware, bounded by `--step-timeout` when one is set
+5. Calls the plugin's middleware with the step's CPU time limit
 6. Records the result and logs any warnings
-7. Stops the pipeline on failure, unless `continueOnError` is set (a timeout always stops it)
+7. Stops the pipeline on failure, unless `continueOnError` is set (`--step-timeout` always stops the run if it expires)
 8. Appends the step's outputs under `output:<name>:<key>`
 9. Evaluates `haltIf`, stopping the pipeline cleanly if it's truthy
+
+### Choosing a time limit
+
+The CPU time limit covers work the plugin does itself. For example, a plugin can wait 25 minutes for `dotnet build` without using up its 15 minutes of computing time. To stop a step after 30 minutes including waits, run `moonlit run --step-timeout 30m`. Each step gets its own 30 minutes.
+
+If a plugin reaches its CPU time limit, the step fails. With `continueOnError: true`, the pipeline can continue with other plugins. Later steps that call the same plugin fail immediately.
 
 ### Step Output
 

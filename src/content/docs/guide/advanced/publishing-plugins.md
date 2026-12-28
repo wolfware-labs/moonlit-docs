@@ -67,7 +67,7 @@ plugins:
     url: "oci://ghcr.io/acme/my-plugin:1.0.0"
 ```
 
-Pulled plugins are cached locally by content digest. A tag reference is re-checked for a new digest after a 15-minute TTL; a digest-pinned reference never needs the network again once cached. `--offline` on `moonlit run` fails instead of pulling on a cache miss.
+Moonlit [caches OCI plugins](../../reference/plugin-system.md#the-content-cache) by manifest digest. It remembers which digest a tag points to for 15 minutes. Pin the manifest digest to skip the tag lookup and reuse the cached plugin even after that window. With `--offline`, `moonlit run` fails on a cache miss.
 
 ## Next Steps
 

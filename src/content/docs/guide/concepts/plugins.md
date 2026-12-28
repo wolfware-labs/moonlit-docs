@@ -40,9 +40,9 @@ You reference a plugin by URL, and the scheme decides how it gets resolved:
 
 | Scheme | Meaning | Resolution |
 |---|---|---|
-| `oci://<registry-host>/<namespace>/<name>:<tag>` | An OCI artifact, the usual way to distribute a plugin | Pulled from an OCI registry and cached locally by digest |
+| `oci://<registry-host>/<namespace>/<name>:<tag>` | An OCI artifact, the usual way to distribute a plugin | Cached by manifest digest, with a separate record for the tag |
 | `file:///abs/path/plugin.wasm` | A local component file | Loaded straight from disk, which is what you want while developing a plugin |
-| `http(s)://.../plugin.wasm` | A remote component file | Downloaded and cached by URL hash |
+| `http(s)://.../plugin.wasm` | A remote component file | Cached under `url-<hex>`, where `<hex>` is the SHA-256 hash of the full URL |
 
 Package-manager-style references, the kind older non-WASM plugin ecosystems use, will not work.
 Moonlit plugins ship as WASM components, so an unrecognized scheme fails immediately with a hint to

@@ -37,14 +37,15 @@ pub enum PluginSource {
 - `file:///abs/path/plugin.wasm` is a direct local path for the plugin dev loop. Nothing is cached:
   the file is validated and its path returned as-is, so rebuilding the `.wasm` and re-running picks
   up the change immediately.
-- `http(s)://.../plugin.wasm` is downloaded and cached by a hash of the URL.
+- `http(s)://.../plugin.wasm` uses a [cache key](#the-content-cache) based on the full URL.
+  Moonlit downloads the component only on a cache miss.
 - Any other scheme raises `UnsupportedScheme` and names the schemes that do work. A URL with no
   scheme at all raises `InvalidReference`.
 
-Resolution never instantiates anything. It produces a verified path to component bytes on disk plus
-some provenance: a content digest for OCI sources, and whether the result came from cache. All
-declared plugins resolve in parallel, and the first failure aborts pipeline load with a plugin-load
-diagnostic (exit code 3).
+Resolution returns a path to the component on disk and reports whether it came from cache. For
+OCI sources it also returns the manifest digest. The engine resolves all declared plugins in
+parallel without instantiating them. The first failure stops the pipeline from loading with a
+plugin-load diagnostic (exit code 3).
 
 ## The content cache
 
@@ -53,20 +54,31 @@ the platform equivalent on macOS and Windows, laid out like this:
 
 ```
 <cache-root>/moonlit/
-├── oci/sha256/<hex>        # OCI layer blobs, content-addressed by digest
 ├── plugins/<key>/          # a resolved plugin: plugin.wasm + meta.json
 │   ├── plugin.wasm
 │   └── meta.json
 └── refs/<hash>.json        # OCI tag -> digest resolution, with a timestamp for the TTL
 ```
 
-For `oci://` sources, `plugins/` is keyed by the OCI manifest digest, written as `sha256-<hex>`
-because `:` is not a valid path character on Windows. For `http(s)://` sources the key is
-`sha256(url)`. Nothing from `file://` is cached.
+Moonlit trims surrounding whitespace from the plugin URL. The scheme determines how Moonlit
+looks up the plugin.
 
-`meta.json` records the source reference, digest, size, pull time and any middleware names the
-artifact declares. `moonlit cache ls` reads those records. Even on a cache hit, `moonlit plugin inspect`
-instantiates the component and runs `describe` and `list-middlewares` with no capability grants.
+- **OCI** uses the manifest digest with a hyphen in place of the colon. For example,
+  `sha256:<hex>` becomes `sha256-<hex>`. Two tags that resolve to the same manifest share a plugin.
+- **HTTP and HTTPS** use `url-<hex>`. Moonlit computes the lowercase SHA-256 hex string from the
+  full URL, including the scheme and query string, before following any redirects. If you replace
+  the file at the same URL, Moonlit keeps using the cached copy.
+- **Local files** (`file://`) load directly from disk without a cache entry.
+
+For an OCI tag, Moonlit saves the manifest digest and resolution time separately in
+`refs/<hash>.json`. The hash is the lowercase SHA-256 hex string of the reference without
+`oci://`. For `oci://ghcr.io/acme/my-plugin:1.0.0`, Moonlit hashes `ghcr.io/acme/my-plugin:1.0.0`.
+A digest pin skips this lookup.
+
+`meta.json` records the source reference, size and pull time. For OCI it also includes the manifest
+and layer digests and any middleware names from the config. `moonlit cache ls` reads these records.
+Even on a cache hit, `moonlit plugin inspect` instantiates the component and runs `describe` and
+`list-middlewares` with no capability grants.
 
 ## OCI resolution and pull
 
@@ -83,16 +95,16 @@ and looks for the PDK version in `Cargo.lock` in the same directory.
 Resolution proceeds:
 
 1. Parse the reference (`host[:port]/namespace/name:tag` or `...@sha256:<digest>`).
-2. Check the cache first. A digest-pinned reference that is already cached skips the network
-   entirely. A tag reference checks `refs/<hash>.json` for a digest resolved within the last 15
-   minutes, and stays off the network if it finds one. Passing `--offline` to `moonlit run` turns any
-   cache miss into a hard failure instead of a pull.
+2. Look up the plugin by its pinned manifest digest or by the digest in a tag record up to
+   15 minutes old. If Moonlit finds `plugin.wasm` under that key, it skips the network.
+   With `--offline`, `moonlit run` fails on a cache miss.
 3. On a cache miss, pull the manifest, accepting both OCI image manifests and artifact manifests,
    and verify that its config and layer media types match the Moonlit plugin convention above.
    `artifactType` is set by `moonlit plugin publish` at publish time but is not re-checked on pull.
 4. Pull the single component layer and verify its content digest against the manifest.
-5. Store the blob at `oci/sha256/<digest>`, materialize it at `plugins/<digest>/plugin.wasm`, and
-   write `meta.json` with the source reference, digest, size, and pulled-at timestamp.
+5. Write the component directly to `plugins/<key>/plugin.wasm` using the manifest digest as the
+   key. Store the source reference, manifest and layer digests, size and pull time in `meta.json`
+   alongside it.
 
 Authentication follows Docker-style credential resolution. `~/.docker/config.json` is consulted
 first, inline `auth` entries only, since credential helpers and `credsStore` are not read. A registry
@@ -139,11 +151,15 @@ of the pipeline run:
 4. `execute` is called once per step that targets this plugin, in step order, for the rest of the
    run.
 
-Because one instance stays alive for the whole run, a trap inside a plugin poisons that plugin's
-`wasmtime` `Store` for the remainder of it. The store becomes permanently unusable, not just the
-call that trapped. `continueOnError` will still carry the *pipeline* past a trapped step, but any
-later step against the *same* plugin fails fast rather than quietly re-instantiating, which would
-throw away the in-memory state the plugin built up in earlier steps.
+Instantiation and each export call get 15 minutes of computing time by default. Waiting for a
+program, the network or a timer does not count. A step can change the limit for its own `execute`
+call with [`cpuTimeLimit`](./config-file.md#step-properties). If the plugin traps or reaches its
+CPU time limit, later steps that use that instance fail even if `continueOnError` lets the run
+proceed.
+
+When the CLI reads component metadata for `add`, `update`, `doctor`, `plugin inspect` or
+`plugin publish`, it also limits elapsed time. Instantiation, `describe` and `list-middlewares`
+each get five seconds, including waits.
 
 ## See also
 
