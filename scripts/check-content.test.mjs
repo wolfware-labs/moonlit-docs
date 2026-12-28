@@ -13,6 +13,7 @@ const cookbook = `${docs}/cookbook/index.md`;
 const sandbox = `${docs}/guide/concepts/sandboxing.md`;
 const npm = `${docs}/cookbook/npm-release.md`;
 const page = `${docs}/cookbook/example.mdx`;
+const plain = `${docs}/cookbook/plain.md`;
 const registry = 'src/components/landing/Registry.astro';
 const warning = 'This pipeline uses `nextVersion` everywhere and never `nextFullVersion`.';
 const push = '```yaml\n  run: git.push\n```';
@@ -65,6 +66,26 @@ test('the approved exceptions, fallback and nearby words pass', (t) => {
     [page]: 'Your arguments go to other users on the machine.\nA prose example of `run: git.push`.',
     'src/sample.ts': 'const shell = "shell";',
   });
+});
+
+test('matches loader variables only at word boundaries', (t) => {
+  passes(t, { [page]: 'preloader variables and loader variablesque' });
+});
+
+for (const text of ['TARGETCOMMITISH', 'Tip of the Remote Default Branch']) {
+  test(`recognizes "${text}" regardless of case`, (t) => {
+    fails(t, { [page]: text }, page, 1, 'Describe how the pipeline tags');
+  });
+}
+
+test('checks output names in code blocks', (t) => {
+  fails(t, { [page]: yaml('version: $(output:v:nextFullVersion)') }, page, 2, 'Use nextVersion');
+});
+
+test('a finding suppresses the success message', (t) => {
+  const result = run(t, { ...site, [page]: 'GCONV_PATH' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stdout, '');
 });
 
 for (const [text, hint] of [
@@ -178,6 +199,17 @@ test('the sandbox page and the linked heading must exist', (t) => {
   fails(t, { [sandbox]: '### Other\nSSH_AUTH_SOCK GIT_ASKPASS' }, sandbox, 1, 'Include the grant section');
 });
 
+test('a paragraph with the grant title cannot replace the heading', (t) => {
+  const text = 'Granting a variable a tool needs\n\nSSH_AUTH_SOCK GIT_ASKPASS';
+  fails(t, { [sandbox]: text }, sandbox, 1, 'Include the grant section');
+});
+
+for (const name of ['xGIT_ASKPASS', 'GIT_ASKPASSx']) {
+  test(`${name} cannot stand in for GIT_ASKPASS`, (t) => {
+    fails(t, { [sandbox]: `${heading}\nSSH_AUTH_SOCK ${name}` }, sandbox, 1, 'Name GIT_ASKPASS');
+  });
+}
+
 for (const [missing, other] of [['SSH_AUTH_SOCK', 'GIT_ASKPASS'], ['GIT_ASKPASS', 'SSH_AUTH_SOCK']]) {
   test(`image labels and URLs cannot supply ${missing}`, (t) => {
     const section = [heading, other, `![${missing}](image.png)`, `[more](./${missing})`];
@@ -200,6 +232,18 @@ for (const phrase of ['as an argument', 'other users on the host']) {
     fails(t, { [page]: `${phrase}\n${recovery}\n${publish}` }, page, 1, 'Explain how the NuGet key');
   });
 }
+
+test('NuGet advice matches whole words on a dotnet.push page', (t) => {
+  const text = [
+    recovery, yaml('run: dotnet.push'), 'has an argument', 'as an arguments list',
+    'another users on the host', 'other users on the hosts',
+  ];
+  passes(t, { [example]: text.join('\n') });
+});
+
+test('a nodejs.push step alone does not trigger the NuGet advice', (t) => {
+  passes(t, { [example]: [recovery, yaml('run: nodejs.push'), 'as an argument'].join('\n') });
+});
 
 test('language attributes, comments and neighboring lists are not shell grants', (t) => {
   passes(t, {
@@ -251,6 +295,31 @@ for (const [name, files] of [['missing src', {}], ['unreadable link', { ...site,
     const result = run(t, files);
     assert.equal(result.status, 2);
     assert.match(result.stderr, /Cannot check src/);
+  });
+}
+
+test('reports the path of a symbolic link in the source tree', (t) => {
+  const result = run(t, { ...site, [page]: null });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes(`expected a regular file at ${page}`), result.stderr);
+});
+
+test('only Markdown and MDX extensions trigger page parsing', (t) => {
+  const block = yaml('exec: ["sh"]');
+  passes(t, { 'src/sample.md.ts': block, 'src/samplemd': block });
+});
+
+test('skips image and font files regardless of extension case', (t) => {
+  const files = {};
+  for (const ext of ['png', 'jpg', 'jpeg', 'webp', 'gif', 'ico', 'woff', 'woff2', 'ttf', 'PNG']) {
+    files[`src/assets/a.${ext}`] = 'nextFullVersion';
+  }
+  passes(t, files);
+});
+
+for (const file of ['src/apng', 'src/a.png.ts']) {
+  test(`checks ${file} as text`, (t) => {
+    fails(t, { [file]: 'nextFullVersion' }, file, 1, 'Use nextVersion');
   });
 }
 
@@ -318,6 +387,30 @@ test('reports the first YAML error at the page line', (t) => {
   fails(t, { [page]: 'Intro\n' + yaml('name: step\nrun: [extra, }') }, page, 4, 'Invalid YAML: Flow sequence');
 });
 
+test('reports only the first YAML error and skips grants in that block', (t) => {
+  const block = yaml('exec: ["sh"]\na: [x, }\nb: [y, }');
+  const result = run(t, { ...site, [page]: block });
+  assert.equal(result.status, 1, result.stderr);
+  const reports = result.stderr.split('\n').filter(line => line.startsWith(`${page}:`));
+  assert.equal(reports.length, 1, result.stderr);
+  assert.ok(reports[0].startsWith(`${page}:3: Invalid YAML`), result.stderr);
+});
+
+for (const [name, content] of [
+  ['a plugin name outside a mapping', 'plugins: [gh]'],
+  ['an alias in a URL', 'a: &x one\nurl: *x'],
+  ['keys without values', '- { run }\n- { baseVersion }\n- { exec }\n- run:\n- exec:\n- baseVersion:'],
+  ['a run list and scalar exec values', '- run: ["sh"]\n- exec: git\n- exec: $(output:tag:name)'],
+]) {
+  test(`ignores ${name} in YAML`, (t) => {
+    passes(t, { [page]: yaml(content) });
+  });
+}
+
+test('the entire fence language must match YAML', (t) => {
+  passes(t, { [page]: '~~~notyaml\nexec: ["sh"]\n~~~\n~~~yamlx\nexec: ["sh"]\n~~~' });
+});
+
 for (const field of ['run: *item', 'exec: *item', 'baseVersion: *item', 'exec: [*item]']) {
   test(`rejects an alias in ${field}`, (t) => {
     fails(t, { [page]: yaml(`value: &item sh\n${field}`) }, page, 3, 'Unsupported YAML alias');
@@ -330,16 +423,18 @@ test('names the invalid MDX page and exits 2', (t) => {
   assert.ok(result.stderr.includes(page), result.stderr);
 });
 
+const phrases = [
+  ['your own access', 'Link to the sandbox guide'],
+  ['loader variables', 'Replace "loader variable"'],
+  ['tip of the remote default branch', 'Describe how the pipeline tags'],
+  ['as an argument', 'Explain how the NuGet key'],
+  ['other users on the host', 'Explain how the NuGet key'],
+  ['The first-party plugins are not published yet', 'Remove the extra plugin availability notice'],
+  ['have not run the recipes', 'Remove the extra plugin availability notice'],
+];
+
 for (const [ending, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
-  for (const [phrase, hint] of [
-    ['your own access', 'Link to the sandbox guide'],
-    ['loader variables', 'Replace "loader variable"'],
-    ['tip of the remote default branch', 'Describe how the pipeline tags'],
-    ['as an argument', 'Explain how the NuGet key'],
-    ['other users on the host', 'Explain how the NuGet key'],
-    ['The first-party plugins are not published yet', 'Remove the extra plugin availability notice'],
-    ['have not run the recipes', 'Remove the extra plugin availability notice'],
-  ]) {
+  for (const [phrase, hint] of phrases) {
     test(`reports a wrapped "${phrase}" with ${ending} at the first word`, (t) => {
       const text = ['Intro', phrase.replace(' ', newline), recovery, '```yaml', 'run: dotnet.push', '```'];
       fails(t, { [page]: text.join(newline) }, page, 2, hint);
@@ -354,6 +449,14 @@ for (const [ending, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     const wrapped = warning.replace('and never', `and${newline}never`);
     passes(t, { [npm]: wrapped });
     fails(t, { [npm]: `${wrapped}${newline}nextFullVersion` }, npm, 3, 'Use nextVersion');
+  });
+}
+
+for (const [phrase, hint] of phrases) {
+  if (phrase.split(' ').length < 3) continue;
+  test(`reports the first line of "${phrase}" with one word per line`, (t) => {
+    const text = ['Intro', phrase.replaceAll(' ', '\n'), recovery, yaml('run: dotnet.push')];
+    fails(t, { [plain]: text.join('\n') }, plain, 2, hint);
   });
 }
 
@@ -380,6 +483,7 @@ for (const [where, text, line] of [
 }
 
 for (const [where, text] of [
+  ['twice inside a div', '<div><!-- loader variable --> x <!-- loader variable --></div>'],
   ['inside a div', '<div>\n<!-- loader variable -->\n</div>'],
   ['on its own', '<!-- loader variable -->'],
   ['without a closing marker', '<!-- loader variable'],
@@ -404,6 +508,26 @@ test('checks strings in MDX expressions', (t) => {
 test('ignores an inline MDX comment', (t) => {
   passes(t, { [page]: 'Text {/* loader variable */} more.' });
 });
+
+test('ignores spaces inside the braces of an MDX comment', (t) => {
+  passes(t, { [page]: '{ /* loader variable */ }' });
+});
+
+test('checks inline code that looks like an MDX comment', (t) => {
+  fails(t, { [page]: 'Read `/* loader variable */` here.' }, page, 1, 'Replace "loader variable"');
+});
+
+test('ignores repeated HTML and JSX comments in Astro', (t) => {
+  const html = '<!-- loader variable -->';
+  const jsx = '{/* loader variable */}';
+  passes(t, { [registry]: [notice, html, html, jsx, jsx].join('\n') });
+});
+
+for (const text of ['<!-- a --> loader variable <!-- b -->', '{/* a */} loader variable {/* b */}']) {
+  test(`checks visible Astro text between comments in ${text}`, (t) => {
+    fails(t, { [registry]: `${notice}\n${text}` }, registry, 3, 'Replace "loader variable"');
+  });
+}
 
 test('checks JSX comment syntax in TypeScript files', (t) => {
   fails(t, { 'src/sample.ts': '{/* loader variable */}' }, 'src/sample.ts', 1, 'Replace "loader variable"');
@@ -450,11 +574,31 @@ for (const [reason, url, step] of [
   ['longer path', 'oci://registry.moonlit.rs/more/wolfware/github:1.0.0', 'gh.write-variables'],
   ['a prefix before the URL', 'x' + github + ':1.0.0', 'gh.write-variables'],
   ['a path after the tag', github + ':1.0.0/other', 'gh.write-variables'],
+  ['a missing dot after registry', 'oci://registryxmoonlit.rs/wolfware/github:1.0.0', 'gh.write-variables'],
+  ['a missing dot before rs', 'oci://registry.moonlitxrs/wolfware/github:1.0.0', 'gh.write-variables'],
+  ['a tag starting with a dot', github + ':.1', 'gh.write-variables'],
+  ['a 129-character tag', github + ':' + 'a'.repeat(129), 'gh.write-variables'],
+  ['a nonhexadecimal digest', github + '@sha256:' + 'g'.repeat(64), 'gh.write-variables'],
   ['short digest', github + '@sha256:' + 'a'.repeat(63), 'gh.write-variables'],
   ['a long digest', github + '@sha256:' + 'a'.repeat(65), 'gh.write-variables'],
 ]) {
   test(`refuses sh with ${reason}`, (t) => {
     fails(t, { [page]: yaml(plugin('gh', url, step)) }, page, 6, 'Remove the "sh" grant');
+  });
+}
+
+for (const [name, suffix] of [
+  ['a 128-character tag', ':' + 'a'.repeat(128)],
+  ['an uppercase digest', '@sha256:' + 'A'.repeat(64)],
+]) {
+  test(`allows sh for gh.write-variables with ${name}`, (t) => {
+    passes(t, { [page]: yaml(plugin('gh', github + suffix, 'gh.write-variables')) });
+  });
+}
+
+for (const [name, step] of [['5', '5.write-variables'], ["''", '.write-variables']]) {
+  test(`refuses sh for plugin name ${name}`, (t) => {
+    fails(t, { [page]: yaml(plugin(name, github + ':1.0.0', step)) }, page, 6, 'Remove the "sh" grant');
   });
 }
 
