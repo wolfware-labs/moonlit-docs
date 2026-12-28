@@ -120,7 +120,7 @@ Each step within a stage has:
 
 Time limits and failures also work like this:
 
-- Each call made while a plugin loads has the same 15-minute limit, and no setting changes it.
+- Each call made while a plugin loads has the same 15-minute limit, and no setting changes it. A plugin that reaches it there fails to load, so no step runs, `continueOnError` does not apply and `moonlit` ends with [exit code 3](./error-handling.md#exit-codes).
 - If a plugin crashes or reaches its CPU time limit, later steps that use it fail too.
 - An expired `--step-timeout` stops the run even with `continueOnError: true`.
 
