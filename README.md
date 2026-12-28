@@ -74,8 +74,15 @@ crate. When one of those changes, update the matching page in the same change:
 | --- | --- |
 | Commands and flags | `reference/cli.md` |
 | YAML schema and its diagnostics | `reference/config-file.md`, `reference/error-handling.md` |
-| Plugin ABI | `reference/wit-contract.md` |
+| Plugin ABI, and when Moonlit calls each plugin export | `reference/wit-contract.md` |
 | PDK surface | `reference/plugin-development.md` |
+| Step behavior and time limits | `reference/config-file.md` |
+| `$(...)`, defaults and conditions | `guide/concepts/configuration.md` |
+| Plugin cache and download checks | `reference/plugin-system.md` |
+| Registry credentials | `reference/cli.md` |
+
+Keep the details of a behavior on its page. Another page may name it in one clause with a link.
+Describe what a user sees or sets, not how the engine does it.
 
 Example pipelines are held to the same standard as the engine: permissions are deny-by-default, so
 every snippet has to grant the `exec`, `network`, `env`, and `filesystem` access its plugins
