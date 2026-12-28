@@ -74,6 +74,7 @@ For an OCI tag, Moonlit saves the manifest digest and resolution time separately
 `refs/<hash>.json`. The hash is the lowercase SHA-256 hex string of the reference without
 `oci://`. For `oci://ghcr.io/acme/my-plugin:1.0.0`, Moonlit hashes `ghcr.io/acme/my-plugin:1.0.0`.
 A digest pin skips this lookup.
+Moonlit does not check the digest again when it reuses a cached copy.
 
 `meta.json` records the source reference, size and pull time. For OCI it also includes the manifest
 and layer digests and any middleware names from the config. `moonlit cache ls` reads these records.
@@ -96,7 +97,8 @@ Resolution proceeds:
 
 1. Parse the reference (`host[:port]/namespace/name:tag` or `...@sha256:<digest>`).
 2. Look up the plugin by its pinned manifest digest or by the digest in a tag record up to
-   15 minutes old. If Moonlit finds `plugin.wasm` under that key, it skips the network.
+   15 minutes old. If Moonlit finds `plugin.wasm` under that key, it skips the network
+   and does not check the digest again.
    With `--offline`, `moonlit run` fails on a cache miss.
 3. On a cache miss, pull the manifest, accepting both OCI image manifests and artifact manifests,
    and verify that its config and layer media types match the Moonlit plugin convention above.

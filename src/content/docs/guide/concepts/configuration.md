@@ -77,7 +77,7 @@ Every program the pipeline runs can read a `.env` file in that folder, such as a
 
 ## `$(...)` Value Substitution
 
-Anywhere in your configuration, `$(...)` resolves a path against the accumulator described above. The inner text can't contain a `)`.
+In `config:` blocks and in `condition` and `haltIf`, `$(...)` resolves a path against the accumulator described above. The inner text can't contain a `)`.
 
 There are two substitution modes.
 

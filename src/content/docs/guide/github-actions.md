@@ -143,8 +143,10 @@ When the action restores the cache, Moonlit uses the plugin URL scheme to decide
 
 - For OCI, the key comes from the manifest digest. Moonlit can reuse a restored tag record for
   up to 15 minutes from the original lookup. Pin the digest (`@sha256:...`) to skip that lookup.
-- For HTTP and HTTPS, the key is `url-<hex>`, where `<hex>` is the SHA-256 hash of the full URL.
+- For HTTP and HTTPS, the key comes from the full URL.
   Use a new URL for each version so a restored copy cannot hide an update at the same URL.
 - Moonlit reads `file://` plugins directly from disk.
 
-Set `cache: 'false'` to turn it off.
+Moonlit checks a plugin's digest when it downloads it, not when it reuses a cached copy. Set
+`cache: 'false'` to turn caching off. Do this for a release job that shares its cache with jobs
+that run untrusted code.

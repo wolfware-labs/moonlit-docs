@@ -82,7 +82,7 @@ The three list keys also accept a single string in place of a list. A `permissio
 |---|---|---|
 | `oci://` | An OCI artifact, the default way to distribute and consume plugins. Moonlit caches it by manifest digest. | `oci://registry.moonlit.rs/wolfware/git:1.0.0` |
 | `file://` | A local component file, for plugin development. Must point to an existing `.wasm` file. | `file:///home/me/plugin/target/wasm32-wasip2/release/my_plugin.wasm` |
-| `http://` / `https://` | A remote component file. Its [cache key](./plugin-system.md#the-content-cache) is `url-<hex>`, where `<hex>` is the SHA-256 hash of the full URL. | `https://example.com/plugins/my-plugin.wasm` |
+| `http://` / `https://` | A remote component file, [cached by its full URL](./plugin-system.md#the-content-cache). | `https://example.com/plugins/my-plugin.wasm` |
 
 Any other scheme, or a URL with no scheme at all, fails with `Invalid plugin url: <value>. Expected an absolute URL with scheme 'oci', 'file', 'http', or 'https'.`
 
@@ -153,7 +153,7 @@ Inside the free-form `config:` blocks, none of this applies: keys are arbitrary,
 
 ## `$(...)` Value Substitution
 
-In `config:` blocks, `$(...)` resolves a path against the accumulated configuration. This includes the environment, `variables`, `arguments`, plugin config and prior steps' outputs.
+In `config:` blocks and in `condition` and `haltIf`, `$(...)` resolves a path against the accumulated configuration. This includes the environment, `variables`, `arguments`, plugin config and prior steps' outputs.
 
 ```yaml
 config:
