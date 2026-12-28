@@ -115,7 +115,7 @@ Each step within a stage has:
 | `condition` | string | No | An expression. The step is skipped unless it is `true`. If it cannot be evaluated, Moonlit logs a warning and skips the step. |
 | `haltIf` | string | No | An expression, evaluated only when the step succeeds. The pipeline stops cleanly when it is `true`. If it cannot be evaluated, the step fails. |
 | `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
-| `cpuTimeLimit` | duration | No, default `15m` | How long the plugin may run during this step. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. Waits for a program, the network or a timer do not count. A busy machine can use the limit up faster, so leave room. |
+| `cpuTimeLimit` | duration | No, default `15m` | How long the plugin may run during this step, measured on the clock. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. Waits for a program, the network or a timer do not count. This is not a cap on CPU usage: a delay while the plugin is running, such as on a busy machine, counts too, so leave room. |
 | `config` | map\<string, any\> | No | Step-level configuration, merged over the accumulated configuration and `$(...)`-substituted at run time. |
 
 Time limits and failures also work like this:
@@ -124,7 +124,7 @@ Time limits and failures also work like this:
 - If a plugin crashes or reaches its CPU time limit, later steps that use it fail too.
 - An expired `--step-timeout` stops the run even with `continueOnError: true`.
 
-Set `cpuTimeLimit` alongside `run`. Moonlit reads the duration when it parses the file, before variable substitution. A value of `0s` or a number without a unit fails validation. To limit elapsed time as well, pass [`--step-timeout`](./cli.md#moonlit-run).
+Set `cpuTimeLimit` alongside `run`. Moonlit reads the duration when it parses the file, before variable substitution. A value of `0s` or a number without a unit fails validation. To limit the whole step, waits included, pass [`--step-timeout`](./cli.md#moonlit-run).
 
 This excerpt follows `git.repo-context` (named `repo`), `git.latest-tag` (named `tag`), `git.commits` and an `sr.analyze` step that found at least one commit.
 

@@ -120,7 +120,7 @@ moonlit add acme/greeting --name hello
 Moonlit shows the permissions the plugin requests, asks which optional ones to grant, then shows the file changes for confirmation. If stdin is not a terminal, `add` requires `--yes` even when the plugin requests no permissions. With `--yes` alone it skips all optional grants.
 
 :::caution[What runs before you approve a change]
-`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. When reading plugin metadata, here and in `plugin inspect` and `plugin publish`, Moonlit allows five seconds per call. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
+`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. When reading plugin metadata, here and in `plugin inspect` and `plugin publish`, Moonlit allows five seconds per call, waits included. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
 :::
 
 ## `moonlit update`

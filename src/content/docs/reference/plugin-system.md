@@ -54,8 +54,9 @@ convention, so it interoperates with `wkg`/`wasm-pkg-tools` and ORAS: `artifactT
 from the component. It reads the optional repository and license from the crate's `Cargo.toml`
 and looks for the PDK version in `Cargo.lock` in the same directory.
 
-A pull fails when the artifact's media types are not a Moonlit plugin's. For the registry
-credentials a pull uses, see [`moonlit login`](./cli.md#moonlit-login-host).
+On a pull, Moonlit checks the media types of the config and of the first layer, and fails if either
+is not the type it expects. It does not check `artifactType`. For the registry credentials a pull
+uses, see [`moonlit login`](./cli.md#moonlit-login-host).
 
 ## Capability enforcement at the host boundary
 

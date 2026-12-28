@@ -46,11 +46,11 @@ Moonlit builds configuration as an ordered stack of layers. Later layers win:
    sections. A CLI `--arg key=value` entry overrides the YAML `arguments`.
 3. The plugin layer, one per plugin at load time: the plugin's `config:` block, `$(...)`-substituted
    against layers 1 and 2.
-4. The step layers, during the run: each step's `config:`, substituted against everything
-   accumulated so far.
-5. The output layers: after each step, its outputs are flattened into the accumulator under
-   `output:<stepName>:<key>`. Nested structures flatten with `:`, and arrays use numeric indices, so
-   you get paths like `output:commits:details:0:sha`.
+4. The step layers, during the run: the `config:` of each step that runs, substituted against
+   everything accumulated so far.
+5. The output layers: when a step's middleware succeeds, its outputs are flattened into the
+   accumulator under `output:<stepName>:<key>`. Nested structures flatten with `:`, and arrays use
+   numeric indices, so you get paths like `output:commits:details:0:sha`.
 
 This layering is what lets a later step read an earlier step's output, and what lets a step override
 plugin-level config for its own call.
