@@ -672,6 +672,66 @@ test('allows a scalar sh grant for gh.write-variables', (t) => {
   passes(t, { [page]: yaml(content) });
 });
 
+const githubBlock = githubPlugin.join('\n');
+const anchoredPermissions = githubBlock.replace('permissions:', 'permissions: &p');
+const anchoredPlugin = githubBlock.replace('- name: gh', '- &gh\n    name: gh');
+const otherUrl = '    url: oci://registry.moonlit.rs/wolfware/git:1.0.0';
+const otherPlugin = ['  - name: other', otherUrl];
+const writeRelease = [...release, '    - run: gh.write-variables'];
+
+for (const [where, lines, line] of [
+  ['permissions', [anchoredPermissions, ...otherPlugin, '    permissions: *p'], 6],
+  ['a plugin', [anchoredPlugin, '  - *gh'], 7],
+  ['the plugin list', [githubBlock.replace('plugins:', 'plugins: &all'), 'copy: *all'], 6],
+  ['merged permissions', [anchoredPermissions, ...otherPlugin, '    permissions:', '      <<: *p'], 6],
+  ['a merged plugin', [anchoredPlugin, '  - <<: *gh', '    name: other', otherUrl], 7],
+]) {
+  test(`refuses sh when an alias copies ${where}`, (t) => {
+    fails(t, { [page]: yaml([...lines, ...writeRelease].join('\n')) }, page, line, 'Remove the "sh" grant');
+  });
+}
+
+for (const [original, alias, hint] of [
+  ['&e ["sh"]', '*e', 'Unsupported YAML alias for exec'],
+  ['[&s sh]', '[*s]', 'Unsupported YAML alias in exec'],
+]) {
+  test(`reports the alias in another plugin's exec: ${alias}`, (t) => {
+    const lines = [
+      githubBlock.replace('["sh"]', original),
+      ...otherPlugin,
+      '    permissions:',
+      `      exec: ${alias}`,
+      ...writeRelease,
+    ];
+    fails(t, { [page]: yaml(lines.join('\n')) }, page, 10, hint);
+  });
+}
+
+test('allows an anchor without an alias on the GitHub permissions', (t) => {
+  passes(t, { [page]: yaml([anchoredPermissions, ...writeRelease].join('\n')) });
+});
+
+test('an alias in an earlier YAML document does not affect a shell grant', (t) => {
+  const lines = ['a: &x one', 'b: *x', '---', ...githubPlugin, ...writeRelease];
+  passes(t, { [page]: yaml(lines.join('\n')) });
+});
+
+for (const [key, field] of [
+  ['exec', 'permissions: { *key : ["sh"] }'],
+  ['exec', '*key : sh'],
+  ['run', '*key : git.push'],
+]) {
+  test(`refuses a key alias in ${field}`, (t) => {
+    fails(t, { [page]: yaml(`name: &key ${key}\n${field}`) }, page, 3, 'Unsupported YAML alias for a key');
+  });
+}
+
+for (const field of ['exec: [!!binary sh]', '!!binary exec: ["sh"]', 'exec: !!binary sh', 'exec: !!omap [sh]']) {
+  test(`refuses a tagged shell grant in ${field}`, (t) => {
+    fails(t, { [page]: yaml(field) }, page, 2, 'Remove the "sh" grant');
+  });
+}
+
 test('write-variables cannot authorize a neighboring exec list', (t) => {
   const own = plugin('gh', github + ':1.0.0', 'gh.write-variables');
   fails(t, { [page]: yaml(own + '\nother:\n  exec: ["sh"]') }, page, 11, 'Remove the "sh" grant');

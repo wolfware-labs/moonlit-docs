@@ -108,15 +108,23 @@ function shellGrants(doc) {
 function checkYaml(file, block, pushes) {
   const lineCounter = new LineCounter();
   const line = offset => block.position.start.line + lineCounter.linePos(offset).line;
-  for (const doc of parseAllDocuments(block.value, { lineCounter, prettyErrors: false })) {
+  for (const doc of parseAllDocuments(block.value, { lineCounter, prettyErrors: false, resolveKnownTags: false })) {
     const error = doc.errors[0];
     if (error) {
       report(file, line(error.pos[0]), `Invalid YAML: ${error.message}`);
       return;
     }
     const grants = [];
+    let aliased = false;
     visit(doc, {
+      Alias() {
+        aliased = true;
+      },
       Pair(_, { key, value }) {
+        if (isAlias(key)) {
+          report(file, line(key.range[0]), 'Unsupported YAML alias for a key. Write the key directly.');
+          return;
+        }
         if (!isScalar(key) || !['run', 'baseVersion', 'exec'].includes(key.value)) return;
         if (isAlias(value)) {
           report(file, line(value.range[0]), `Unsupported YAML alias for ${key.value}. Use the value directly.`);
@@ -129,13 +137,14 @@ function checkYaml(file, block, pushes) {
         }
       },
     });
-    const allowed = shellGrants(doc);
+    // An alias can copy an allowed grant to another plugin, so an example with aliases gets no exception.
+    const allowed = aliased ? new Set() : shellGrants(doc);
     for (const grant of grants) {
       for (const item of isSeq(grant) ? grant.items : [grant]) {
         if (isAlias(item)) {
           report(file, line(item.range[0]), 'Unsupported YAML alias in exec. List the program directly.');
         } else if (isScalar(item) && item.value === 'sh' && !allowed.has(grant)) {
-          report(file, line(item.range[0]), 'Remove the "sh" grant unless this GitHub plugin runs write-variables.');
+          report(file, line(item.range[0]), 'Remove the "sh" grant unless this GitHub plugin runs write-variables in an example without YAML aliases.');
         }
       }
     }
