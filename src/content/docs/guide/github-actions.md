@@ -147,6 +147,6 @@ When the action restores the cache, Moonlit uses the plugin URL scheme to decide
   Use a new URL for each version so a restored copy cannot hide an update at the same URL.
 - Moonlit reads `file://` plugins directly from disk.
 
-Moonlit checks a plugin's digest when it downloads it, not when it reuses a cached copy. Set
-`cache: 'false'` to turn caching off. Do this for a release job that shares its cache with jobs
-that run untrusted code.
+For OCI plugins, Moonlit checks the digest when it downloads the plugin, not when it reuses a
+cached copy. Set `cache: 'false'` to turn caching off. Do this for a release job that shares its
+cache with jobs that run untrusted code.

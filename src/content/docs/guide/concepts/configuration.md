@@ -79,7 +79,7 @@ Every program the pipeline runs can read a `.env` file in that folder, such as a
 
 In `config:` blocks and in `condition` and `haltIf`, `$(...)` resolves a path against the accumulator described above. The inner text can't contain a `)`.
 
-There are two substitution modes.
+There are two substitution modes for `config:` values. [Conditions](#conditions-condition-and-haltif) insert each value as a literal instead.
 
 Whole-string substitution happens when the entire value is a single `$(...)` expression, as in
 `commits: $(output:commits:details)`. The expression is replaced by the *resolved value itself*,
