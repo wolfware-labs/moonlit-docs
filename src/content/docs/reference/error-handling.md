@@ -129,7 +129,7 @@ A plugin built for a different contract also causes exit 3. Moonlit reports the 
 
 **Symptom**: `An error occurred while executing middleware <middleware>: <message>` and exit code `4`.
 
-**Fix**: The message after the colon is the middleware's own failure reason; each plugin page documents its failure messages. Set `continueOnError: true` on the step if the pipeline should carry on past it.
+**Fix**: In pretty or plain output, look for the failure reason next to the failed step. With `--output json`, check `result.error_message` in that step's `step_finished` event. Set `continueOnError: true` on the step if the pipeline should carry on past it.
 
 ### Step Timed Out or Plugin Unavailable
 
