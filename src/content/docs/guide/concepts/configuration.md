@@ -84,20 +84,19 @@ There are two substitution modes for `config:` values. [Conditions](#conditions-
 Whole-string substitution happens when the entire value is a single `$(...)` expression, as in
 `commits: $(output:commits:details)`. The expression is replaced by the *resolved value itself*,
 which may be a string, a map, or a list. That is how maps and lists, and not only strings, travel
-between steps. A missing path with no colon resolves to `null`; with a colon, a
-[default](#default-values) applies.
+between steps. A missing path with no colon resolves to `null`; with a colon, the
+[default value rule](#default-values) applies.
 
 Embedded substitution happens when `$(...)` appears inside a larger string, as in
 `"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form. A
-missing path with no colon is replaced with an empty string, and one with a colon takes its
-default.
+missing path with no colon is replaced with an empty string; with a colon, the same rule applies.
 
 An empty or whitespace-only input resolves to `null`. A string containing no `$(...)` at all comes
 back unchanged.
 
 ### Default Values
 
-Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too.
+Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too. If the left part is found, its value is the result, which can be a whole map.
 
 For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match and an empty string when it finds none. The `name` key exists in both cases.
 

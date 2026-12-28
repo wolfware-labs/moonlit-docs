@@ -262,9 +262,9 @@ moonlit login [<host>] [--username <name>] [--token <token>]
 | `--username <name>` | Registry username for Basic auth. Passing this (or `--token`) selects the manual path described below. |
 | `--token <token>` | Registry token or password. Required for manual login when stdin is not a terminal. With neither flag, Moonlit starts device login even with redirected stdin. |
 
-With neither flag, `login` runs the browser-based device-authorization flow (RFC 8628) against the registry: it requests a device code, prints a one-time code, opens the registry's approval page in your browser, and polls until the registry mints a token, which is stored as a Bearer credential. Plain `http` is only used for loopback hosts; every other host is contacted over `https`. The flow times out if the code is not approved in time; run `moonlit login` again.
+With neither flag, `login` runs the browser-based device-authorization flow (RFC 8628) against the registry: it requests a device code, prints a one-time code, opens the registry's approval page in your browser, and polls until the registry mints a token, which is stored as a token-only credential. Plain `http` is only used for loopback hosts; every other host is contacted over `https`. The flow times out if the code is not approved in time; run `moonlit login` again.
 
-With `--username` and/or `--token`, no browser is involved and the CLI stores exactly what you supply. This is the path for CI and for registries that don't implement the device flow (GitHub Container Registry, for example). On a TTY, whichever of the two you left out is prompted for; leave the username blank to store a token-only (Bearer) credential, or supply one to store Basic auth.
+With `--username` and/or `--token`, no browser is involved and the CLI stores exactly what you supply. This is the path for CI and for registries that don't implement the device flow (GitHub Container Registry, for example). On a TTY, whichever of the two you left out is prompted for; leave the username blank to store a token-only credential, or supply one to store Basic auth.
 
 Credentials are written to `~/.config/moonlit/credentials.toml` with `0600` permissions on Unix, keyed by host. Entries for other hosts are preserved.
 

@@ -61,7 +61,7 @@ Each plugin gets one component instance for the whole pipeline run, created duri
 
 ## Error Handling and Exit Codes
 
-The engine's errors map to a small, doc-promised set of process exit codes: `0` success, `1` general/unexpected error, `2` configuration error, `3` plugin load error, `4` pipeline execution error (a step without `continueOnError: true` failed or timed out, or the run was cancelled).
+The engine's errors map to a small, doc-promised set of process exit codes: `0` success, `1` general/unexpected error, `2` configuration error, `3` plugin load error, `4` pipeline execution error (a step without `continueOnError: true` failed, a step timed out, or the run was cancelled).
 
 A failing step stops the pipeline by default, and `continueOnError: true` on a step lets the run carry on past it. If a plugin traps or reaches its CPU time limit, the engine marks its instance unavailable for the rest of the run. Later steps that call that plugin fail immediately. If the elapsed time reaches `--step-timeout`, Moonlit stops the entire run even with `continueOnError: true`.
 
