@@ -568,6 +568,7 @@ for (const [name, suffix] of [['gh', ':1.0.0'], ['exporter', '@sha256:' + 'a1'.r
 for (const [reason, url, step] of [
   ['no write step', github + ':1.0.0', 'gh.create-release'],
   ['different plugin name', github + ':1.0.0', 'other.write-variables'],
+  ['a binary URL', '!!binary ' + Buffer.from(github + ':1.0.0').toString('base64'), 'gh.write-variables'],
   ['different plugin', 'oci://registry.moonlit.rs/wolfware/git:1.0.0', 'gh.write-variables'],
   ['different registry', 'oci://example.org/wolfware/github:1.0.0', 'gh.write-variables'],
   ['extra suffix', github + '-extra:1.0.0', 'gh.write-variables'],
