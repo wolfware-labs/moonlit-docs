@@ -15,7 +15,7 @@ This page documents how `moonlit` reports failures: the exit codes it returns, h
 | `1` | General or unexpected error (an internal engine failure, an I/O error unrelated to configuration, a missing home directory). |
 | `2` | Configuration error: an invalid or missing pipeline file, a YAML validation failure, an unknown plugin/middleware reference, a missing required grant or a bad CLI argument. |
 | `3` | Plugin load error: a plugin failed to resolve, download, verify, instantiate, or initialize, or targets an incompatible contract. |
-| `4` | Pipeline execution error: a step failed during the run, timed out, or the run was cancelled. |
+| `4` | Pipeline execution error: a step without `continueOnError: true` failed, a step timed out, or the run was cancelled. A failure that `continueOnError` lets the run pass leaves the exit code unchanged. |
 
 Both `run` and `validate` can exit with 1 if the engine fails to start. Validation skips the execution phase, so it can return 0, 1, 2 or 3.
 
