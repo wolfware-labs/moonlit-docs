@@ -75,7 +75,7 @@ record middleware-result {
 }
 ```
 
-- `successful` and `error-message` decide whether the step succeeded. A failure stops the pipeline unless the step sets `continueOnError: true`.
+- `successful` and `error-message` decide whether the step succeeded. A failure stops the pipeline unless the step sets [`continueOnError: true`](../../reference/config-file.md#step-properties).
 - `warnings` are logged against the step. This is also how a denied capability surfaces (see [Sandboxing](./sandboxing.md)).
 - `output` is a set of key/value pairs the engine flattens into the accumulator under `output:<stepName>:<key>`, where later steps can read them straight away with `$(output:stepName:key)`.
 

@@ -113,7 +113,7 @@ Pass the path with `-f` or `--file-path`, or use `moonlit run` or `moonlit valid
 
 ### Missing Required Permissions
 
-If a plugin asks for required permissions the file doesn't grant, `run` and `validate` stop with `release file does not grant what its plugins need` (exit 2). Moonlit checks these requests after `describe` and before `init`. Review the missing permissions with [`moonlit doctor`](./cli.md#moonlit-doctor). Grant only the access you intend. A program the plugin can start runs with your own access.
+If a plugin asks for required permissions the file doesn't grant, `run` and `validate` stop with `release file does not grant what its plugins need` (exit 2). Review the missing permissions with [`moonlit doctor`](./cli.md#moonlit-doctor). Grant only the access you intend. A program the plugin can start runs with your own access.
 
 ### Denied Capability at Run Time
 
@@ -127,7 +127,7 @@ If a plugin asks for required permissions the file doesn't grant, `run` and `val
 
 A plugin built for a different contract also causes exit 3. Moonlit reports the mismatched plugins before it instantiates them. Choose compatible versions or [rebuild the components](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for `moonlit:plugin@0.4.0`.
 
-**Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, a cache miss is reported as `offline: no cached plugin for <ref>` instead of attempting a pull.
+**Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, `offline: no cached plugin for <ref>` means that loading the plugin needed the network, which includes [a cached plugin whose tag was looked up too long ago](./plugin-system.md#the-content-cache).
 
 ### Step Failed
 
@@ -137,9 +137,9 @@ A plugin built for a different contract also causes exit 3. Moonlit reports the 
 
 ### Step Timed Out or Plugin Unavailable
 
-- `it reached its CPU time limit of <duration>` means the plugin used up the time Moonlit allows for running it. The duration is the limit that applied, `15m` by default. Check for a loop. If the step needs more time, set [`cpuTimeLimit: 20m`](./config-file.md#step-properties) alongside `run`. Waiting for a program or the network does not count. If the message is part of a `failed to load plugin '<name>'` error (exit 3), the plugin reached the limit before any step ran. No step setting changes that limit, so fix the plugin or report it to its author.
-- `Step '<name>' timed out after <duration>` means the elapsed time ran out, including waits. Check the program or service the step was waiting for. Adjust `--step-timeout` if needed. This timeout stops the run even with `continueOnError: true`.
-- `Plugin '<name>' unavailable after an earlier failure in this run.` means the instance can no longer serve calls. Look for an earlier trap or CPU time limit error. If the failed steps set `continueOnError: true`, steps that use other plugins can still run.
+- `it reached its CPU time limit of <duration>` names the limit that applied. Check for a loop. If the step needs more time, set [`cpuTimeLimit: 20m`](./config-file.md#step-properties) alongside `run`. If the message is part of a `failed to load plugin '<name>'` error (exit 3), no step setting changes the limit, so fix the plugin or report it to its author.
+- `Step '<name>' timed out after <duration>` means the elapsed time ran out. Check the program or service the step was waiting for, and adjust [`--step-timeout`](./config-file.md#step-properties) if needed.
+- `Plugin '<name>' unavailable after an earlier failure in this run.` means [the plugin can no longer be used](./config-file.md#step-properties). Look for an earlier trap or CPU time limit error.
 
 ### Duplicate Output Key
 

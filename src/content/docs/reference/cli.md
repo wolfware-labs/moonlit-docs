@@ -37,11 +37,11 @@ moonlit run [-f|--file-path <path>] [-s|--stages <name>]... [-a|--arg <key=value
 | `-f`, `--file-path <path>` | File to run. Moonlit looks for `release.yml` in the current directory, then `release.yaml`. An explicit path can have any extension or none. Relative paths start in the current directory. The pipeline runs in the file's parent directory. |
 | `-s`, `--stages <name>` | Run only the named stage(s). Repeatable and/or comma-separated (`-s build,test` and `-s build -s test` are equivalent). Stage names are matched case-insensitively. Default: all stages. |
 | `-a`, `--arg <key=value>` | Set a pipeline argument, overriding the same key under the YAML's `arguments:` section. Repeatable. Split on the first `=`, so the value may itself contain `=`. An entry without an `=`, or with an empty key, is rejected at argument-parsing time with `expected key=value, got '<value>'`. |
-| `--offline` | Fail on a plugin cache miss instead of pulling from the network. |
-| `--step-timeout <duration>` | Limit elapsed time for each step, including waits. Use [humantime](https://docs.rs/humantime) syntax such as `300s` or `1m30s`. By default there is no elapsed time limit. If this timeout expires, the run stops even with `continueOnError: true`. |
+| `--offline` | Fail when [loading a plugin](./plugin-system.md#the-content-cache) would need the network. |
+| `--step-timeout <duration>` | Limit elapsed time for each step, including waits. Use [humantime](https://docs.rs/humantime) syntax such as `300s` or `1m30s`. By default there is no elapsed time limit. If this timeout expires, [the run stops](./config-file.md#step-properties) even with `continueOnError: true`. |
 | `--dry-run` | Load and validate the pipeline, resolving plugins and verifying middleware references, without executing any step. It runs the same plugin code as [`moonlit validate`](#moonlit-validate). |
 
-Each plugin call has a separate [CPU time limit](./plugin-system.md#instance-lifecycle) of 15 minutes. Set [`cpuTimeLimit`](./config-file.md#step-properties) on a step to change the limit for its `execute` call. Waits for a program, the network or a timer do not count toward it.
+For the CPU time limit of a plugin call and the `cpuTimeLimit` field, see [Step Properties](./config-file.md#step-properties).
 
 Examples:
 
@@ -120,7 +120,7 @@ moonlit add acme/greeting --name hello
 Moonlit shows the permissions the plugin requests, asks which optional ones to grant, then shows the file changes for confirmation. If stdin is not a terminal, `add` requires `--yes` even when the plugin requests no permissions. With `--yes` alone it skips all optional grants.
 
 :::caution[What runs before you approve a change]
-`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. Moonlit allows [five seconds per call](./plugin-system.md#instance-lifecycle) when reading plugin metadata. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
+`add`, `update` and `doctor` can fetch and cache a component before any prompt. `update` asks only when a plugin needs new required permissions. To read its requests, Moonlit runs the plugin's `describe` and `list-middlewares` exports with no network, program, environment or working directory grants. When reading plugin metadata, here and in `plugin inspect` and `plugin publish`, Moonlit allows five seconds per call. Declining an edit does not undo a download. Review the proposed grants before running the pipeline. A program you allow the plugin to start runs with [your own access](../guide/concepts/sandboxing.md#programs-a-plugin-runs).
 :::
 
 ## `moonlit update`
@@ -236,7 +236,7 @@ moonlit plugin publish <ref> [--file <path>] [--manifest-path <dir>]
 
 Moonlit reads the name, version, description, permissions and middleware names from the component. It adds the repository and license if available in the crate's `Cargo.toml`, and the resolved PDK version if it finds it in `Cargo.lock` in that directory.
 
-For a private registry, Moonlit first checks for inline Docker credentials for the host, then credentials from [`moonlit login`](#moonlit-login-host). It cannot use a Docker credential helper directly. On success, it prints the reference, manifest digest and component size in bytes. The digest is `unknown` if the registry omits it from the manifest URL. Use `--output json` for a JSON object.
+For the credentials a private registry needs, see [`moonlit login`](#moonlit-login-host). On success, it prints the reference, manifest digest and component size in bytes. The digest is `unknown` if the registry omits it from the manifest URL. Use `--output json` for a JSON object.
 
 ## `moonlit version`
 
@@ -267,6 +267,12 @@ With neither flag, `login` runs the browser-based device-authorization flow (RFC
 With `--username` and/or `--token`, no browser is involved and the CLI stores exactly what you supply. This is the path for CI and for registries that don't implement the device flow (GitHub Container Registry, for example). On a TTY, whichever of the two you left out is prompted for; leave the username blank to store a token-only credential, or supply one to store Basic auth.
 
 Credentials are written to `~/.config/moonlit/credentials.toml` with `0600` permissions on Unix, keyed by host. Entries for other hosts are preserved.
+
+To pull or publish, Moonlit looks for the registry host's credentials in this order:
+
+1. An inline `auth` entry in `~/.docker/config.json`. Docker credential helpers and `credsStore` are not read.
+2. The credential `moonlit login` saved.
+3. With neither, the request is anonymous.
 
 ## `moonlit logout [host]`
 

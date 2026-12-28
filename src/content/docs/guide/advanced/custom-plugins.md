@@ -226,7 +226,7 @@ Does things
 
 ## Using the Plugin Locally
 
-Before publishing, reference the built component directly from a pipeline for testing. A `file://` plugin is never cached, so rebuilding and re-running picks up the change immediately:
+Before publishing, reference the built component directly from a pipeline for testing. A `file://` plugin is [never cached](../../reference/plugin-system.md#the-content-cache), so rebuilding and re-running picks up the change immediately:
 
 ```yaml
 plugins:

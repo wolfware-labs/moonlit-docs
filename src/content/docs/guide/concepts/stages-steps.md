@@ -35,7 +35,7 @@ moonlit run -s build,test
 
 This runs only the steps under the `build` and `test` stages, skipping any others. `-s` accepts both repeated flags and a comma-separated list, and stage names are matched case-insensitively.
 
-Flattening into one list means declaration order is the dependency order: a stage's steps run only after every step declared before them has finished. If a step fails, the pipeline stops by default, unless that step sets `continueOnError`.
+Flattening into one list means declaration order is the dependency order: a stage's steps run only after every step declared before them has finished. If a step fails, the pipeline stops by default, unless that step sets [`continueOnError`](../../reference/config-file.md#step-properties).
 
 ## Steps
 
@@ -57,43 +57,24 @@ stages:
 
 Each step has:
 
-- `name` identifies the step, and is the key its outputs are exposed under
-  (`output:<name>:<key>`). Give each step its own name, since Moonlit does not check for duplicates.
-- `run` is the middleware to execute, written as `pluginName.middlewareName` and split on the first
-  `.`. A malformed value fails with
-  `'<value>' is not a valid run reference; use the format 'plugin.middleware'.`
-- `condition` is optional. The step runs only when the expression evaluates to `true`.
-- `haltIf` is optional. The pipeline stops cleanly after this step when the step succeeds and the
-  expression evaluates to `true`.
-- `continueOnError` is optional and defaults to `false`. It decides whether the pipeline carries on
-  when this step fails. A `--step-timeout` expiry stops the run either way.
-- `cpuTimeLimit` sets how long Moonlit may spend running the plugin in this step, not counting
-  waits. The default is 15 minutes.
-  Set `cpuTimeLimit: 20m` alongside `run` to give just this step more time.
-- `config` is optional, and holds the configuration passed to the middleware. Scalars stay strings
-  until the middleware binds them.
+- `name`, which identifies the step and keys its outputs (`output:<name>:<key>`)
+- `run`, the middleware to execute, written as `pluginName.middlewareName`
+- `config`, optional, the configuration passed to the middleware
+
+[Step Properties](../../reference/config-file.md#step-properties) lists every field, including
+`condition`, `haltIf`, `continueOnError` and `cpuTimeLimit`.
 
 ### Step Execution
 
-For each step, in order, the engine:
-
-1. Checks for cancellation
-2. Reports progress
-3. Evaluates `condition`, skipping the step unless it comes back `true`
-4. Merges the step's `config` over the accumulated configuration, applying `$(...)` substitution
-5. Calls the plugin's middleware with the step's CPU time limit
-6. If the middleware succeeds, stores its outputs under `output:<name>:<key>`
-7. Then evaluates `haltIf`; a duplicate output key or a `haltIf` that can't be evaluated fails the step
-8. Records the result and its warnings
-9. Stops the pipeline on a failed step unless `continueOnError` is `true`, or cleanly if `haltIf` was `true`
-
-A step whose plugin is [unavailable](#choosing-a-time-limit) fails without being called. If `--step-timeout` expires, the run stops and the step stores no outputs.
+Steps run one at a time, in order.
+[Step Properties](../../reference/config-file.md#step-properties) says what decides whether a step
+runs and whether the pipeline goes on.
 
 ### Choosing a time limit
 
-The CPU time limit counts the time Moonlit spends [running the plugin](../../reference/plugin-system.md#instance-lifecycle), not the time the plugin waits. For example, a plugin can wait 25 minutes for `dotnet build` without using up its 15-minute limit. To stop a step after 30 minutes including waits, run `moonlit run --step-timeout 30m`. Each step gets its own 30 minutes.
-
-If a plugin reaches its CPU time limit, the step fails. With `continueOnError: true`, the pipeline can continue with other plugins. Later steps that call the same plugin fail immediately.
+A plugin can wait 25 minutes for `dotnet build` without using up its
+[CPU time limit](../../reference/config-file.md#step-properties). To stop a step after 30 minutes
+including waits, run `moonlit run --step-timeout 30m`.
 
 ### Step Output
 
@@ -144,11 +125,11 @@ This step follows a `tag` step that runs `git.latest-tag`, a `git.commits` step 
     baseVersion: $(output:tag:name:)
 ```
 
-The pipeline halts after `version` when the commits since the last tag do not call for a new release. Halting is not a failure. An earlier step that failed with `continueOnError: true` still marks the run unsuccessful in the summary.
+The pipeline halts after `version` when the commits since the last tag do not call for a new release. Halting is not a failure.
 
 ### Error Handling
 
-By default, a failing step stops the pipeline. Set `continueOnError: true` to log the failure and move on instead:
+By default, a failing step stops the pipeline. Set [`continueOnError: true`](../../reference/config-file.md#step-properties) to log the failure and move on instead:
 
 ```yaml
 - name: notify

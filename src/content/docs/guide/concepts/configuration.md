@@ -84,19 +84,26 @@ There are two substitution modes for `config:` values. [Conditions](#conditions-
 Whole-string substitution happens when the entire value is a single `$(...)` expression, as in
 `commits: $(output:commits:details)`. The expression is replaced by the *resolved value itself*,
 which may be a string, a map, or a list. That is how maps and lists, and not only strings, travel
-between steps. A missing path with no colon resolves to `null`; with a colon, the
-[default value rule](#default-values) applies.
+between steps.
 
 Embedded substitution happens when `$(...)` appears inside a larger string, as in
-`"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form. A
-missing path with no colon is replaced with an empty string; with a colon, the same rule applies.
+`"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form.
+[Default Values](#default-values) says what a missing path gives.
 
 An empty or whitespace-only input resolves to `null`. A string containing no `$(...)` at all comes
 back unchanged.
 
 ### Default Values
 
-Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too. If the left part is found, its value is the result, which can be a whole map.
+A missing path with no colon gives this:
+
+| Where `$(...)` is | Result |
+|---|---|
+| A whole `config:` value | `null` |
+| Inside a longer string | An empty string |
+| A `condition` or `haltIf`, even as the whole expression | An empty string |
+
+With a colon, Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too. If the left part is found, its value is the result, which can be a whole map.
 
 For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match and an empty string when it finds none. The `name` key exists in both cases.
 
@@ -155,7 +162,7 @@ Command-line `--arg key=value` entries take precedence over the values declared 
 
 ## Conditions (`condition` and `haltIf`)
 
-Steps can carry a `condition` (skip the step unless it is `true`) and a `haltIf` (cleanly stop the pipeline after a successful step when it is `true`). Both are expressions evaluated with an embedded expression engine, exposing a single variable, `output`, built from the accumulated `output:` section:
+Steps can carry a `condition`, which decides whether the step runs, and a `haltIf`, which can stop the pipeline after it. [Step Properties](../../reference/config-file.md#step-properties) gives the effect of each. Both are expressions evaluated with an embedded expression engine, exposing a single variable, `output`, built from the accumulated `output:` section:
 
 ```yaml
 condition: $(output:repo:branch) == 'main'
@@ -167,15 +174,13 @@ A few things to know about how these are evaluated:
 - Supported operators: `==`, `!=`, `>`, `<`, `>=`, `<=`, `&&`, `||`, `!`, parentheses, string literals (single or double quotes), and numeric literals.
 - Both dot-notation (`output.version.hasNewVersion`) and `$(...)` substitution
   (`$(output:version:hasNewVersion)`) work. Substitution runs over the condition string *before*
-  evaluation, inlining a resolved value as a boolean, a number, or a quoted string. Identifier
-  resolution is case-insensitive.
+  evaluation, inlining a resolved value as a boolean, a number, or a quoted string, and a
+  [missing path with no colon](#default-values) as an empty string. Identifier resolution is
+  case-insensitive.
 - Values are coerced before comparison, so `output.version.isPrerelease == true` compares booleans and `output.test.failed > 0` compares numbers. Datetime-shaped strings compare as datetimes.
 - Expressions run in a bounded evaluator with no access to the filesystem, network, or environment; only `output` is in scope.
 - Anything other than a boolean `true` result is treated as `false`.
-- A `condition` that fails to evaluate logs a warning and counts as `false`, so the step is
-  skipped and the pipeline carries on. A `haltIf` that fails to evaluate fails the step with a
-  diagnostic instead, on the reasoning that a broken halt guard quietly letting the run continue is
-  worse than stopping.
+- [Step Properties](../../reference/config-file.md#step-properties) says what an evaluation error does.
 
 ## Scalar Coercion
 

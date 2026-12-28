@@ -49,7 +49,7 @@ Moonlit runs the component's metadata exports with no capability grants. It prin
 
 ## 4. Log in
 
-Moonlit tries inline Docker credentials for the target host first. If you have none or use a Docker credential helper, sign in with Moonlit.
+If Docker keeps your login in a credential helper, or you have not logged in, use [`moonlit login`](../reference/cli.md#moonlit-login-host).
 
 ```bash
 moonlit login ghcr.io --username my-user --token "$GHCR_TOKEN"

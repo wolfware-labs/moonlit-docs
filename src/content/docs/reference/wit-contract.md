@@ -271,7 +271,7 @@ APIs directly, only through the `Context`.
 | Export | Called | Purpose |
 |---|---|---|
 | `describe` | During pipeline loading, plugin checks, inspection and publishing | Reports the plugin's identity, description, optional icon and permission requests without needing config. Missing required grants stop pipeline loading before `init` (exit 2). |
-| `init` | Once per instance during pipeline loading, after grant checks | Validates and binds the plugin's `config:` block. Success carries no value. An error aborts loading (exit 3). |
+| `init` | Once per instance during pipeline loading, after the required grants of every plugin are checked | Validates and binds the plugin's `config:` block. Success carries no value. An error aborts loading (exit 3). |
 | `list-middlewares` | After `init` during pipeline loading, or alongside `describe` for plugin checks, inspection and publishing | Lists middlewares and their schemas. An unknown middleware in `run:` aborts loading (exit 2). |
 | `execute` | For each step that runs | Runs one middleware with the step's substituted config and returns a `middleware-result`. |
 
