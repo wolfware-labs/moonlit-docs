@@ -40,7 +40,8 @@ pub enum PluginSource {
 - `http(s)://.../plugin.wasm` uses a [cache key](#the-content-cache) based on the full URL.
   Moonlit downloads the component only on a cache miss.
 - Any other scheme raises `UnsupportedScheme` and names the schemes that do work. A URL with no
-  scheme at all raises `InvalidReference`.
+  scheme at all raises `InvalidReference`. A release file with either one fails earlier, at parse
+  time, with `Invalid plugin url` (exit code 2).
 
 Resolution returns a path to the component on disk and reports whether it came from cache. For
 OCI sources it also returns the manifest digest. The engine resolves all declared plugins in
@@ -101,8 +102,8 @@ Resolution proceeds:
    15 minutes old. If Moonlit finds `plugin.wasm` under that key, it skips the network
    and does not check the digest again.
    With `--offline`, `moonlit run` fails on a cache miss.
-3. On a cache miss, pull the manifest, accepting both OCI image manifests and artifact manifests,
-   and verify that its config and layer media types match the Moonlit plugin convention above.
+3. On a cache miss, pull the OCI image manifest and
+   verify that its config and layer media types match the Moonlit plugin convention above.
    `artifactType` is set by `moonlit plugin publish` at publish time but is not re-checked on pull.
 4. Pull the single component layer and verify its content digest against the manifest.
 5. Write the component directly to `plugins/<key>/plugin.wasm` using the manifest digest as the
@@ -110,11 +111,12 @@ Resolution proceeds:
    alongside it.
 
 Authentication follows Docker-style credential resolution. `~/.docker/config.json` is consulted
-first, inline `auth` entries only, since credential helpers and `credsStore` are not read. A registry
-you are already logged into with Docker therefore works with no separate step. After that comes
+first, inline `auth` entries only, since credential helpers and `credsStore` are not read. A Docker
+login stored inline in that file therefore works with no separate step. After that comes
 Moonlit's own `~/.config/moonlit/credentials.toml`, written by `moonlit login`, where an entry holds
-either a Bearer `token` (what the device flow stores) or a `username`/`password` pair. With nothing
-stored for the host, the pull is anonymous.
+either a `token` (what
+the device flow stores), sent as Basic `token:<token>`, or a `username`/`password` pair. With
+nothing stored for the host, the pull is anonymous.
 
 ## Capability enforcement at the host boundary
 
@@ -150,13 +152,16 @@ of the pipeline run:
 2. After those checks, `init` validates and binds the plugin's `config:` block. It returns no value
    on success. An `Err` stops the load with exit code 3.
 3. `list-middlewares` is read at pipeline *build* time, before any step runs, to validate every
-   step's `run:` reference. An unresolvable plugin or middleware name fails fast (exit code 2).
-4. `execute` is called once per step that targets this plugin, in step order, for the rest of the
-   run.
+   step's `run:` reference. An undeclared plugin alias or a missing middleware fails with exit
+   code 2.
+4. `execute` is called once for each step that targets this plugin and runs, in step order.
 
-Instantiation and each export call get 15 minutes of computing time by default. Waiting for a
-program, the network or a timer does not count. A step can change the limit for its own `execute`
-call with [`cpuTimeLimit`](./config-file.md#step-properties). If the plugin traps or reaches its
+Instantiation and each export call have a CPU time limit of 15 minutes by default. It counts the
+time Moonlit spends running the call, measured on the clock. Waits for a program, the network or a
+timer are left out. It is not process CPU time, so a delay while the call is running, such as the
+system running other work, counts too.
+
+A step can change the limit for its own `execute` call with [`cpuTimeLimit`](./config-file.md#step-properties). If the plugin traps or reaches its
 CPU time limit, later steps that use that instance fail even if `continueOnError` lets the run
 proceed.
 

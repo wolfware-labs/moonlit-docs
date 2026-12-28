@@ -41,7 +41,7 @@ moonlit run [-f|--file-path <path>] [-s|--stages <name>]... [-a|--arg <key=value
 | `--step-timeout <duration>` | Limit elapsed time for each step, including waits. Use [humantime](https://docs.rs/humantime) syntax such as `300s` or `1m30s`. By default there is no elapsed time limit. If this timeout expires, the run stops even with `continueOnError: true`. |
 | `--dry-run` | Load and validate the pipeline, resolving plugins and verifying middleware references, without executing any step. It runs the same plugin code as [`moonlit validate`](#moonlit-validate). |
 
-Each plugin call has a separate CPU time limit of 15 minutes. Set [`cpuTimeLimit`](./config-file.md#step-properties) on a step to change how long its plugin may compute. Waiting for a program, the network or a timer does not count toward that limit.
+Each plugin call has a separate [CPU time limit](./plugin-system.md#instance-lifecycle) of 15 minutes. Set [`cpuTimeLimit`](./config-file.md#step-properties) on a step to change the limit for its `execute` call. Waits for a program, the network or a timer do not count toward it.
 
 Examples:
 

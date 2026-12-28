@@ -137,9 +137,9 @@ A plugin built for a different contract also causes exit 3. Moonlit reports the 
 
 ### Step Timed Out or Plugin Unavailable
 
-- `it reached its CPU time limit of <duration>` means the plugin used up its computing time. The duration is the limit that applied, `15m` by default. Check for a loop. If the step needs more time, set [`cpuTimeLimit: 20m`](./config-file.md#step-properties) alongside `run`. Waiting for a program or the network does not count. If the message is part of a `failed to load plugin '<name>'` error (exit 3), the plugin reached the limit before any step ran. No step setting changes that limit, so fix the plugin or report it to its author.
+- `it reached its CPU time limit of <duration>` means the plugin used up the time Moonlit allows for running it. The duration is the limit that applied, `15m` by default. Check for a loop. If the step needs more time, set [`cpuTimeLimit: 20m`](./config-file.md#step-properties) alongside `run`. Waiting for a program or the network does not count. If the message is part of a `failed to load plugin '<name>'` error (exit 3), the plugin reached the limit before any step ran. No step setting changes that limit, so fix the plugin or report it to its author.
 - `Step '<name>' timed out after <duration>` means the elapsed time ran out, including waits. Check the program or service the step was waiting for. Adjust `--step-timeout` if needed. This timeout stops the run even with `continueOnError: true`.
-- `Plugin '<name>' unavailable after an earlier failure in this run.` means the instance can no longer serve calls. Look for an earlier trap or CPU time limit error. With `continueOnError: true`, steps that use other plugins can still run.
+- `Plugin '<name>' unavailable after an earlier failure in this run.` means the instance can no longer serve calls. Look for an earlier trap or CPU time limit error. If the failed steps set `continueOnError: true`, steps that use other plugins can still run.
 
 ### Duplicate Output Key
 

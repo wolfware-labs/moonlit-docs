@@ -45,8 +45,8 @@ You reference a plugin by URL, and the scheme decides how it gets resolved:
 | `http(s)://.../plugin.wasm` | A remote component file | [Cached by its full URL](../../reference/plugin-system.md#the-content-cache) |
 
 Package-manager-style references, the kind older non-WASM plugin ecosystems use, will not work.
-Moonlit plugins ship as WASM components, so an unrecognized scheme fails immediately with a hint to
-switch to `oci://`.
+Moonlit plugins ship as WASM components. A release file with an unrecognized scheme fails when
+Moonlit parses it, with `Invalid plugin url` and the list of supported schemes.
 
 ## Plugin Registration
 

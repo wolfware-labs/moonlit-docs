@@ -110,12 +110,12 @@ Each step within a stage has:
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | **Yes** | A unique identifier for the step; also the key under which its outputs are exposed (`output:<name>:<key>`). |
+| `name` | string | **Yes** | Identifies the step, and is the key under which its outputs are exposed (`output:<name>:<key>`). Give each step its own name; Moonlit does not check for duplicates. |
 | `run` | string | **Yes** | The middleware to invoke, `pluginName.middlewareName`, split on the **first** `.` only. Both halves must be non-empty. A malformed value fails with `'<value>' is not a valid run reference; use the format 'plugin.middleware'.`; a step without one fails with `Step '<name>' is missing a 'run' entry.` |
 | `condition` | string | No | An expression; the step is skipped when it evaluates to anything other than `true`. |
-| `haltIf` | string | No | An expression; the pipeline stops cleanly after this step when it evaluates to `true`. Unlike `condition`, a `haltIf` that fails to evaluate **fails the step**. |
-| `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
-| `cpuTimeLimit` | duration | No, default `15m` | How long the plugin may compute during this step. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. Waiting for a program, the network or a timer does not count. |
+| `haltIf` | string | No | An expression, evaluated only when the step succeeds; the pipeline stops cleanly after the step when it is `true`. Unlike `condition`, a `haltIf` that fails to evaluate **fails the step**. |
+| `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. A `--step-timeout` expiry stops the run either way. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
+| `cpuTimeLimit` | duration | No, default `15m` | How long Moonlit may spend running the plugin during this step. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. Waits for a program, the network or a timer do not count. |
 | `config` | map\<string, any\> | No | Step-level configuration, merged over the accumulated configuration and `$(...)`-substituted at run time. |
 
 Set `cpuTimeLimit` alongside `run`. Moonlit reads the duration when it parses the file, before variable substitution. A value of `0s` or a number without a unit fails validation. To limit elapsed time as well, pass [`--step-timeout`](./cli.md#moonlit-run).
@@ -153,7 +153,7 @@ Inside the free-form `config:` blocks, none of this applies: keys are arbitrary,
 
 ## `$(...)` Value Substitution
 
-In `config:` blocks and in `condition` and `haltIf`, `$(...)` resolves a path against the accumulated configuration. This includes the environment, `variables`, `arguments`, plugin config and prior steps' outputs.
+In `config:` blocks and in `condition` and `haltIf`, `$(...)` resolves a path against the accumulated configuration. This includes `.env`, `MOONLIT_` host variables, `variables`, `arguments`, plugin config and prior steps' outputs.
 
 ```yaml
 config:

@@ -84,11 +84,13 @@ There are two substitution modes for `config:` values. [Conditions](#conditions-
 Whole-string substitution happens when the entire value is a single `$(...)` expression, as in
 `commits: $(output:commits:details)`. The expression is replaced by the *resolved value itself*,
 which may be a string, a map, or a list. That is how maps and lists, and not only strings, travel
-between steps. A missing key resolves to `null`.
+between steps. A missing path with no colon resolves to `null`; with a colon, a
+[default](#default-values) applies.
 
 Embedded substitution happens when `$(...)` appears inside a larger string, as in
-`"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form, and a
-missing key is replaced with an empty string.
+`"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form. A
+missing path with no colon is replaced with an empty string, and one with a colon takes its
+default.
 
 An empty or whitespace-only input resolves to `null`. A string containing no `$(...)` at all comes
 back unchanged.
@@ -154,7 +156,7 @@ Command-line `--arg key=value` entries take precedence over the values declared 
 
 ## Conditions (`condition` and `haltIf`)
 
-Steps can carry a `condition` (skip the step when false) and a `haltIf` (cleanly stop the pipeline after the step when true). Both are expressions evaluated with an embedded expression engine, exposing a single variable, `output`, built from the accumulated `output:` section:
+Steps can carry a `condition` (skip the step unless it is `true`) and a `haltIf` (cleanly stop the pipeline after a successful step when it is `true`). Both are expressions evaluated with an embedded expression engine, exposing a single variable, `output`, built from the accumulated `output:` section:
 
 ```yaml
 condition: $(output:repo:branch) == 'main'
