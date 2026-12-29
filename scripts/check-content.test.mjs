@@ -143,6 +143,10 @@ test('reports the second notice on a required page', (t) => {
   fails(t, { [registry]: `${notice}\n${notice}` }, registry, 3, 'Remove the extra plugin availability notice');
 });
 
+test('reports a repeated notice phrase at its own line', (t) => {
+  fails(t, { [cookbook]: `${notice}\nWe have not run the recipes.` }, cookbook, 3, 'Remove the extra plugin availability notice');
+});
+
 test('a missing notice file fails even when the other copies remain', (t) => {
   const { [registry]: omitted, ...files } = site;
   const result = run(t, files);
@@ -410,7 +414,7 @@ for (const content of ['name: git.push', 'baseVersion: git.push', 'run: moonlit 
   });
 }
 
-for (const content of ['run: [git.push]', 'run:', '- { run }']) {
+for (const content of ['run: [git.push]', 'run: 5', 'run:', '- { run }']) {
   test(`requires text in ${content}`, (t) => {
     fails(t, { [page]: yaml(content) }, page, 2, 'Write run as one text value');
   });
