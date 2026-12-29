@@ -15,7 +15,7 @@ This page documents how `moonlit` reports failures: the exit codes it returns, h
 | `1` | General or unexpected error (an internal engine failure, an I/O error unrelated to configuration, a missing home directory). |
 | `2` | Configuration error: an invalid or missing pipeline file, a YAML validation failure, an unknown plugin/middleware reference, a missing required grant or a bad CLI argument. |
 | `3` | Plugin load error: a plugin failed to resolve, download, verify, instantiate, or initialize, or targets an incompatible contract. |
-| `4` | Pipeline execution error: a step failed during the run, timed out, or the run was cancelled. |
+| `4` | Pipeline execution error: a step without `continueOnError: true` failed, a step timed out, or the run was cancelled. A failure that `continueOnError` lets the run pass leaves the exit code unchanged, but the summary marks the run unsuccessful. |
 
 Both `run` and `validate` can exit with 1 if the engine fails to start. Validation skips the execution phase, so it can return 0, 1, 2 or 3.
 
@@ -77,6 +77,10 @@ Pass the path with `-f` or `--file-path`, or use `moonlit run` or `moonlit valid
 
 **Fix**: A step's `run:` must be exactly `pluginName.middlewareName`, split on the first `.`, with both halves non-empty. See [Step Properties](./config-file.md#step-properties).
 
+### Invalid CPU time limit
+
+`Invalid cpuTimeLimit value: 0s. Expected a duration above zero, such as '90s' or '10m'.` is a configuration error (exit 2). Use a positive duration with a unit. Omit the field to use the 15-minute default.
+
 ### Unknown Plugin or Middleware
 
 **Symptom**: `No plugin is declared with the alias '<name>'.` or `The plugin does not export a middleware named '<name>'.`
@@ -109,7 +113,7 @@ Pass the path with `-f` or `--file-path`, or use `moonlit run` or `moonlit valid
 
 ### Missing Required Permissions
 
-If a plugin asks for required permissions the file doesn't grant, `run` and `validate` stop with `release file does not grant what its plugins need` (exit 2). Moonlit checks these requests after `describe` and before `init`. Review the missing permissions with [`moonlit doctor`](./cli.md#moonlit-doctor). Grant only the access you intend. A program the plugin can start runs with your own access.
+If a plugin asks for required permissions the file doesn't grant, `run` and `validate` stop with `release file does not grant what its plugins need` (exit 2). Review the missing permissions with [`moonlit doctor`](./cli.md#moonlit-doctor). Grant only the access you intend. A program the plugin can start runs with your own access.
 
 ### Denied Capability at Run Time
 
@@ -123,19 +127,19 @@ If a plugin asks for required permissions the file doesn't grant, `run` and `val
 
 A plugin built for a different contract also causes exit 3. Moonlit reports the mismatched plugins before it instantiates them. Choose compatible versions or [rebuild the components](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for `moonlit:plugin@0.4.0`.
 
-**Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, a cache miss is reported as `offline: no cached plugin for <ref>` instead of attempting a pull.
+**Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, `offline: no cached plugin for <ref>` means that loading the plugin needed the network, which includes [a cached plugin whose tag was looked up too long ago](./plugin-system.md#the-content-cache).
 
 ### Step Failed
 
 **Symptom**: `An error occurred while executing middleware <middleware>: <message>` and exit code `4`.
 
-**Fix**: The message after the colon is the middleware's own failure reason; each plugin page documents its failure messages. Set `continueOnError: true` on the step if the pipeline should carry on past it.
+**Fix**: In pretty or plain output, look for the failure reason next to the failed step. With `--output json`, check `result.error_message` in that step's `step_finished` event. Set `continueOnError: true` on the step if the pipeline should carry on past it.
 
 ### Step Timed Out or Plugin Unavailable
 
-**Symptom**: `Step '<name>' timed out after <duration>`, or `Plugin '<name>' unavailable after an earlier failure in this run.`
-
-**Fix**: A step that exceeds `--step-timeout` aborts the run outright, even with `continueOnError`, because the interrupted plugin instance cannot be reused. Likewise, once a plugin traps, every later step targeting the same plugin fails fast rather than running against a broken instance. Raise the timeout, or fix the underlying failure.
+- `it reached its CPU time limit of <duration>` names the limit that applied. Check for a loop. If the step needs more time, set [`cpuTimeLimit: 20m`](./config-file.md#step-properties) alongside `run`. If the message is part of a `failed to load plugin '<name>'` error (exit 3), no step setting changes the limit, so fix the plugin or report it to its author.
+- `Step '<name>' timed out after <duration>` means the elapsed time ran out. Check the program or service the step was waiting for, and adjust [`--step-timeout`](./config-file.md#step-properties) if needed.
+- `Plugin '<name>' unavailable after an earlier failure in this run.` means [the plugin can no longer be used](./config-file.md#step-properties). Look for an earlier trap or CPU time limit error.
 
 ### Duplicate Output Key
 

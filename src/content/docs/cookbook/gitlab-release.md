@@ -3,7 +3,7 @@ title: GitLab Release
 description: A complete Moonlit pipeline that computes the next version and changelog from conventional commits, tags it in Git, and publishes a GitLab release
 ---
 
-This pipeline computes a version and changelog from conventional commits, pushes a Git tag and publishes a GitLab release. It then tries to comment on and label the related merge requests and issues.
+This pipeline computes a version and changelog from conventional commits, pushes a Git tag and publishes a GitLab release. It then tries to comment on and label up to 100 related merge requests and issues in total.
 
 ## Prerequisites
 
@@ -111,7 +111,7 @@ Programs the plugins launch [run natively with your own access](../guide/concept
 
 1. `gitlab.related-items` matches the SHAs from `git.commits` against merge and squash commits, then looks up the issues those merge requests close. On success, it publishes `mrs` and `issues` as lists. A list with no matches is `[]`.
 2. `git.tag` tags the checked-out commit. `git.push` pushes `HEAD` to `origin`, then pushes **all local tags**. Check for unrelated tags before running the pipeline.
-3. `gitlab.create-release` publishes the GitLab release for the pushed tag. For each supplied merge request and issue, it tries to post a comment and add the `released` label. If one of those requests fails, the plugin logs a warning and continues.
+3. `gitlab.create-release` publishes the GitLab release for the pushed tag. It tries to comment on up to 100 items in total, starting with merge requests and then issues. It warns if it skips any items. This example sets the optional `label` to `released`, so the plugin also tries to apply it to the same items. If a comment or label fails, the plugin logs a warning and continues.
 4. `gitlab.write-variables` appends `RELEASE_URL` to `moonlit.env`. Use that file with GitLab CI's `artifacts:reports:dotenv` to pass the URL to later jobs.
 
 GitLab uses `mrs` (merge requests) where GitHub uses `pullRequests`; each related item's `iid` also accepts `number`, so pipelines written against the GitHub plugin's `{number}` shape carry over unchanged. Against a self-hosted GitLab instance, set the `gitlab` plugin's `baseUrl` config and add its host to `network` alongside (or instead of) `gitlab.com`.

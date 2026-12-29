@@ -35,7 +35,7 @@ moonlit run -s build,test
 
 This runs only the steps under the `build` and `test` stages, skipping any others. `-s` accepts both repeated flags and a comma-separated list, and stage names are matched case-insensitively.
 
-Flattening into one list means declaration order is the dependency order: a stage's steps run only after every step declared before them has finished. If a step fails, the pipeline stops by default, unless that step sets `continueOnError`.
+Flattening into one list means declaration order is the dependency order: a stage's steps run only after every step declared before them has finished. If a step fails, the pipeline stops by default, unless that step sets [`continueOnError`](../../reference/config-file.md#step-properties).
 
 ## Steps
 
@@ -57,32 +57,24 @@ stages:
 
 Each step has:
 
-- `name` is a unique identifier for the step, and also the key its outputs are exposed under
-  (`output:<name>:<key>`).
-- `run` is the middleware to execute, written as `pluginName.middlewareName` and split on the first
-  `.`. A malformed value fails with
-  `'<value>' is not a valid run reference; use the format 'plugin.middleware'.`
-- `condition` is optional. The step is skipped when the expression evaluates to false.
-- `haltIf` is optional. The pipeline stops cleanly after this step when the expression evaluates to
-  true.
-- `continueOnError` is optional and defaults to `false`. It decides whether the pipeline carries on
-  when this step fails.
-- `config` is optional, and holds the configuration passed to the middleware. Scalars stay strings
-  until the middleware binds them.
+- `name`, which identifies the step and keys its outputs (`output:<name>:<key>`)
+- `run`, the middleware to execute, written as `pluginName.middlewareName`
+- `config`, optional, the configuration passed to the middleware
+
+[Step Properties](../../reference/config-file.md#step-properties) lists every field, including
+`condition`, `haltIf`, `continueOnError` and `cpuTimeLimit`.
 
 ### Step Execution
 
-For each step, in order, the engine:
+Steps run one at a time, in order.
+[Step Properties](../../reference/config-file.md#step-properties) says what decides whether a step
+runs and whether the pipeline goes on.
 
-1. Checks for cancellation
-2. Reports progress
-3. Evaluates `condition`, skipping the step if it's falsy
-4. Merges the step's `config` over the accumulated configuration, applying `$(...)` substitution
-5. Calls the plugin's middleware, bounded by `--step-timeout` when one is set
-6. Records the result and logs any warnings
-7. Stops the pipeline on failure, unless `continueOnError` is set (a timeout always stops it)
-8. Appends the step's outputs under `output:<name>:<key>`
-9. Evaluates `haltIf`, stopping the pipeline cleanly if it's truthy
+### Choosing a time limit
+
+A plugin can wait 25 minutes for `dotnet build` without using up its
+[CPU time limit](../../reference/config-file.md#step-properties). To stop a step after 30 minutes
+including waits, run `moonlit run --step-timeout 30m`.
 
 ### Step Output
 
@@ -121,7 +113,7 @@ Use `condition` to make a step's execution depend on an expression:
 
 ### Stopping Pipeline Execution
 
-Use `haltIf` to stop the pipeline successfully after a step completes.
+Use `haltIf` to stop the pipeline cleanly after a step succeeds.
 
 This step follows a `tag` step that runs `git.latest-tag`, a `git.commits` step and an `sr.analyze` step with a nonempty result.
 
@@ -133,11 +125,11 @@ This step follows a `tag` step that runs `git.latest-tag`, a `git.commits` step 
     baseVersion: $(output:tag:name:)
 ```
 
-The pipeline halts after `version` when the commits since the last tag do not call for a new release. A halted pipeline is reported as successful.
+The pipeline halts after `version` when the commits since the last tag do not call for a new release. Halting is not a failure.
 
 ### Error Handling
 
-By default, a failing step stops the pipeline. Set `continueOnError: true` to log the failure and move on instead:
+By default, a failing step stops the pipeline. Set [`continueOnError: true`](../../reference/config-file.md#step-properties) to log the failure and move on instead:
 
 ```yaml
 - name: notify

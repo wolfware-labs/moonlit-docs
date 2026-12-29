@@ -46,11 +46,11 @@ Moonlit builds configuration as an ordered stack of layers. Later layers win:
    sections. A CLI `--arg key=value` entry overrides the YAML `arguments`.
 3. The plugin layer, one per plugin at load time: the plugin's `config:` block, `$(...)`-substituted
    against layers 1 and 2.
-4. The step layers, during the run: each step's `config:`, substituted against everything
-   accumulated so far.
-5. The output layers: after each step, its outputs are flattened into the accumulator under
-   `output:<stepName>:<key>`. Nested structures flatten with `:`, and arrays use numeric indices, so
-   you get paths like `output:commits:details:0:sha`.
+4. The step layers, during the run: the `config:` of each step that runs, substituted against
+   everything accumulated so far.
+5. The output layers: when a step's middleware succeeds, its outputs are flattened into the
+   accumulator under `output:<stepName>:<key>`. Nested structures flatten with `:`, and arrays use
+   numeric indices, so you get paths like `output:commits:details:0:sha`.
 
 This layering is what lets a later step read an earlier step's output, and what lets a step override
 plugin-level config for its own call.
@@ -77,25 +77,33 @@ Every program the pipeline runs can read a `.env` file in that folder, such as a
 
 ## `$(...)` Value Substitution
 
-Anywhere in your configuration, `$(...)` resolves a path against the accumulator described above. The inner text can't contain a `)`.
+In `config:` blocks and in `condition` and `haltIf`, `$(...)` resolves a path against the accumulator described above. The inner text can't contain a `)`.
 
-There are two substitution modes.
+There are two substitution modes for `config:` values. [Conditions](#conditions-condition-and-haltif) insert each value as a literal instead.
 
 Whole-string substitution happens when the entire value is a single `$(...)` expression, as in
 `commits: $(output:commits:details)`. The expression is replaced by the *resolved value itself*,
 which may be a string, a map, or a list. That is how maps and lists, and not only strings, travel
-between steps. A missing key resolves to `null`.
+between steps.
 
 Embedded substitution happens when `$(...)` appears inside a larger string, as in
-`"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form, and a
-missing key is replaced with an empty string.
+`"v$(output:version:nextVersion)"`. Each occurrence is replaced by the value's string form.
+[Default Values](#default-values) says what a missing path gives.
 
 An empty or whitespace-only input resolves to `null`. A string containing no `$(...)` at all comes
 back unchanged.
 
 ### Default Values
 
-Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too.
+A missing path with no colon gives this:
+
+| Where `$(...)` is | Result |
+|---|---|
+| A whole `config:` value | `null` |
+| Inside a longer string | An empty string |
+| A `condition` or `haltIf`, even as the whole expression | An empty string |
+
+With a colon, Moonlit first looks up the entire path inside `$(...)`. If that fails, it splits at the last colon, looks up the part on the left and uses the text on the right as a literal default if that lookup fails too. If the left part is found, its value is the result, which can be a whole map.
 
 For example, `$(output:tag:name)` returns the tag name when `git.latest-tag` finds a match and an empty string when it finds none. The `name` key exists in both cases.
 
@@ -154,7 +162,7 @@ Command-line `--arg key=value` entries take precedence over the values declared 
 
 ## Conditions (`condition` and `haltIf`)
 
-Steps can carry a `condition` (skip the step when false) and a `haltIf` (cleanly stop the pipeline after the step when true). Both are expressions evaluated with an embedded expression engine, exposing a single variable, `output`, built from the accumulated `output:` section:
+Steps can carry a `condition`, which decides whether the step runs, and a `haltIf`, which can stop the pipeline after it. [Step Properties](../../reference/config-file.md#step-properties) gives the effect of each. Both are expressions evaluated with an embedded expression engine, exposing a single variable, `output`, built from the accumulated `output:` section:
 
 ```yaml
 condition: $(output:repo:branch) == 'main'
@@ -166,15 +174,13 @@ A few things to know about how these are evaluated:
 - Supported operators: `==`, `!=`, `>`, `<`, `>=`, `<=`, `&&`, `||`, `!`, parentheses, string literals (single or double quotes), and numeric literals.
 - Both dot-notation (`output.version.hasNewVersion`) and `$(...)` substitution
   (`$(output:version:hasNewVersion)`) work. Substitution runs over the condition string *before*
-  evaluation, inlining a resolved value as a boolean, a number, or a quoted string. Identifier
-  resolution is case-insensitive.
+  evaluation, inlining a resolved value as a boolean, a number, or a quoted string, and a
+  [missing path with no colon](#default-values) as an empty string. Identifier resolution is
+  case-insensitive.
 - Values are coerced before comparison, so `output.version.isPrerelease == true` compares booleans and `output.test.failed > 0` compares numbers. Datetime-shaped strings compare as datetimes.
 - Expressions run in a bounded evaluator with no access to the filesystem, network, or environment; only `output` is in scope.
 - Anything other than a boolean `true` result is treated as `false`.
-- A `condition` that fails to evaluate logs a warning and counts as `false`, so the step is
-  skipped and the pipeline carries on. A `haltIf` that fails to evaluate fails the step with a
-  diagnostic instead, on the reasoning that a broken halt guard quietly letting the run continue is
-  worse than stopping.
+- [Step Properties](../../reference/config-file.md#step-properties) says what an evaluation error does.
 
 ## Scalar Coercion
 

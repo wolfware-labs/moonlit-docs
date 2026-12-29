@@ -1,13 +1,11 @@
 ---
 title: Plugin System Architecture
-description: How Moonlit resolves each plugin a pipeline lists, pulls it over OCI, caches it on disk, and sandboxes and instantiates the WebAssembly component
+description: When Moonlit reuses a cached plugin, what a plugin artifact contains, and where Moonlit enforces the permissions a pipeline grants
 ---
 
-This page follows a `plugins:` entry in a pipeline YAML file all the way to a running, sandboxed
-WebAssembly component: how the source is resolved, what the on-disk cache holds, how the OCI pull
-works, and where capability enforcement actually sits. For the ABI itself, see the
-[WIT Contract](./wit-contract.md). For the YAML-facing permissions model, see
-[Sandboxing](../guide/concepts/sandboxing.md).
+This page says when Moonlit reuses a cached plugin, what a plugin artifact contains and where
+permissions are enforced. For the ABI itself, see the [WIT Contract](./wit-contract.md). For the
+YAML-facing permissions model, see [Sandboxing](../guide/concepts/sandboxing.md).
 
 ## The component model, briefly
 
@@ -23,52 +21,28 @@ across its own middlewares within a run, so `git.latest-tag` can stash a resolve
 
 ## Resolving a plugin source
 
-Each `plugins[].url` is parsed into a `PluginSource` by scheme (`crates/engine/src/plugin/resolver/model.rs`):
-
-```rust
-pub enum PluginSource {
-    Oci(String),    // host/namespace/name:tag or ...@sha256:...
-    File(PathBuf),  // absolute local path to a component file
-    Http(String),   // full http/https URL to a component file
-}
-```
-
-- `oci://...` is the default distribution path, resolved against a registry as described below.
-- `file:///abs/path/plugin.wasm` is a direct local path for the plugin dev loop. Nothing is cached:
-  the file is validated and its path returned as-is, so rebuilding the `.wasm` and re-running picks
-  up the change immediately.
-- `http(s)://.../plugin.wasm` is downloaded and cached by a hash of the URL.
-- Any other scheme raises `UnsupportedScheme` and names the schemes that do work. A URL with no
-  scheme at all raises `InvalidReference`.
-
-Resolution never instantiates anything. It produces a verified path to component bytes on disk plus
-some provenance: a content digest for OCI sources, and whether the result came from cache. All
-declared plugins resolve in parallel, and the first failure aborts pipeline load with a plugin-load
-diagnostic (exit code 3).
+The [scheme of each `plugins[].url`](./config-file.md#plugin-url-schemes) decides where the plugin
+comes from. Moonlit resolves all plugins before any of them runs, and the first failure stops the
+pipeline from loading (exit code 3).
 
 ## The content cache
 
-Resolved plugins live under a single OS-appropriate cache root, `~/.cache/moonlit` on Linux/XDG and
-the platform equivalent on macOS and Windows, laid out like this:
+| Source | Reuse | Download check |
+|---|---|---|
+| OCI tag | Reused. Moonlit looks the tag up again after 15 minutes. | The digest is checked. |
+| OCI digest pin | Reused with no lookup. | The digest is checked. |
+| HTTP or HTTPS | Reused as long as the URL is the same, even if the file behind it changes. | Not checked. |
+| `file://` | Never cached. Read from disk each time. | Nothing is downloaded. |
 
-```
-<cache-root>/moonlit/
-├── oci/sha256/<hex>        # OCI layer blobs, content-addressed by digest
-├── plugins/<key>/          # a resolved plugin: plugin.wasm + meta.json
-│   ├── plugin.wasm
-│   └── meta.json
-└── refs/<hash>.json        # OCI tag -> digest resolution, with a timestamp for the TTL
-```
+A cached copy is not checked again.
 
-For `oci://` sources, `plugins/` is keyed by the OCI manifest digest, written as `sha256-<hex>`
-because `:` is not a valid path character on Windows. For `http(s)://` sources the key is
-`sha256(url)`. Nothing from `file://` is cached.
+`--offline` fails when loading a plugin would need the network. That includes a tag last looked up
+more than 15 minutes ago, even if the plugin is cached. For offline runs, pin OCI plugins by digest
+and run once online first.
 
-`meta.json` records the source reference, digest, size, pull time and any middleware names the
-artifact declares. `moonlit cache ls` reads those records. Even on a cache hit, `moonlit plugin inspect`
-instantiates the component and runs `describe` and `list-middlewares` with no capability grants.
+[`moonlit cache`](./cli.md#moonlit-cache) covers the location and the commands.
 
-## OCI resolution and pull
+## OCI artifact format
 
 `oci://` is the default and recommended distribution scheme. It follows the CNCF Wasm OCI Artifact
 convention, so it interoperates with `wkg`/`wasm-pkg-tools` and ORAS: `artifactType` is
@@ -80,26 +54,9 @@ convention, so it interoperates with `wkg`/`wasm-pkg-tools` and ORAS: `artifactT
 from the component. It reads the optional repository and license from the crate's `Cargo.toml`
 and looks for the PDK version in `Cargo.lock` in the same directory.
 
-Resolution proceeds:
-
-1. Parse the reference (`host[:port]/namespace/name:tag` or `...@sha256:<digest>`).
-2. Check the cache first. A digest-pinned reference that is already cached skips the network
-   entirely. A tag reference checks `refs/<hash>.json` for a digest resolved within the last 15
-   minutes, and stays off the network if it finds one. Passing `--offline` to `moonlit run` turns any
-   cache miss into a hard failure instead of a pull.
-3. On a cache miss, pull the manifest, accepting both OCI image manifests and artifact manifests,
-   and verify that its config and layer media types match the Moonlit plugin convention above.
-   `artifactType` is set by `moonlit plugin publish` at publish time but is not re-checked on pull.
-4. Pull the single component layer and verify its content digest against the manifest.
-5. Store the blob at `oci/sha256/<digest>`, materialize it at `plugins/<digest>/plugin.wasm`, and
-   write `meta.json` with the source reference, digest, size, and pulled-at timestamp.
-
-Authentication follows Docker-style credential resolution. `~/.docker/config.json` is consulted
-first, inline `auth` entries only, since credential helpers and `credsStore` are not read. A registry
-you are already logged into with Docker therefore works with no separate step. After that comes
-Moonlit's own `~/.config/moonlit/credentials.toml`, written by `moonlit login`, where an entry holds
-either a Bearer `token` (what the device flow stores) or a `username`/`password` pair. With nothing
-stored for the host, the pull is anonymous.
+On a pull, Moonlit checks the media types of the config and of the first layer, and fails if either
+is not the type it expects. It does not check `artifactType`. For the registry credentials a pull
+uses, see [`moonlit login`](./cli.md#moonlit-login-host).
 
 ## Capability enforcement at the host boundary
 
@@ -125,25 +82,8 @@ None of this varies by plugin source: components resolved from `oci://`, `file:/
 
 ## Instance lifecycle
 
-Once instantiated, a `PluginInstance` is driven through the WIT exports in a fixed order for the life
-of the pipeline run:
-
-1. The engine calls `describe` to read metadata and permission requests. It checks every plugin's
-   required permissions against its grants before initializing any plugin. Missing grants stop the
-   load with exit code 2. Inspection and publishing also call `describe` and `list-middlewares`
-   without calling `init`.
-2. After those checks, `init` validates and binds the plugin's `config:` block. It returns no value
-   on success. An `Err` stops the load with exit code 3.
-3. `list-middlewares` is read at pipeline *build* time, before any step runs, to validate every
-   step's `run:` reference. An unresolvable plugin or middleware name fails fast (exit code 2).
-4. `execute` is called once per step that targets this plugin, in step order, for the rest of the
-   run.
-
-Because one instance stays alive for the whole run, a trap inside a plugin poisons that plugin's
-`wasmtime` `Store` for the remainder of it. The store becomes permanently unusable, not just the
-call that trapped. `continueOnError` will still carry the *pipeline* past a trapped step, but any
-later step against the *same* plugin fails fast rather than quietly re-instantiating, which would
-throw away the in-memory state the plugin built up in earlier steps.
+See [Exports](./wit-contract.md#exports) for when Moonlit calls each plugin export, and
+[Step Properties](./config-file.md#step-properties) for the time limit of a call.
 
 ## See also
 

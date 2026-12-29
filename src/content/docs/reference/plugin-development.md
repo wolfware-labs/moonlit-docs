@@ -94,7 +94,7 @@ moonlit_plugin! {
 - `filesystem` takes `read_only` or `read_write`.
 - Every entry needs a non-empty reason after `=>`.
 - `optional` marks access the plugin can work without. A pipeline that omits a required grant stops
-  with exit code 2 before any plugin's `init` runs.
+  with exit code 2 before [any plugin's `init` runs](./wit-contract.md#exports).
 
 Declaring a permission does not grant it. The release file does. See
 [Sandboxing](../guide/concepts/sandboxing.md) for what each grant allows.

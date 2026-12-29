@@ -52,6 +52,8 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
+  issues: write
 
 jobs:
   release:
@@ -65,6 +67,14 @@ jobs:
         env:
           MOONLIT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
+
+The [GitHub](../cookbook/semantic-release-github.md) and [npm](../cookbook/npm-release.md) recipes use these `GITHUB_TOKEN` permissions.
+
+- `git.push` needs `contents: write` to push the branch and tags. `gh.create-release` needs it to publish the release.
+- `gh.related-items` uses `pull-requests: read` to list pull requests and `issues: read` to look up the issues they close. Each write permission includes read access.
+- The recipes pass both lists to `gh.create-release`. The example grants `pull-requests: write` and `issues: write` so it can [comment](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment) on both kinds of items and [add labels](https://docs.github.com/en/rest/issues/labels#add-labels-to-an-issue) if you set `label`.
+
+If you only look up related items, set `pull-requests` and `issues` to `read`. If you skip the lookup and pass neither list to `gh.create-release`, omit both permissions.
 
 `fetch-depth: 0` matters: pipelines that read commit history to decide a version need the full history, and a shallow clone silently gives them the wrong answer.
 
@@ -128,10 +138,8 @@ The plugin content store is cached automatically, keyed on the runner OS and a h
 matched by `cache-dependency-path`. Put `setup-moonlit` **after** `actions/checkout`; before it,
 no config file is visible and caching is skipped with a log line saying so.
 
-The store addresses plugin content by sha256, so a stale content entry is a cache miss, never a
-wrong plugin. The store also keeps each mutable tag's resolution to a digest for 15 minutes, and
-that record is cached along with everything else: a job that starts within 15 minutes of the run
-that primed the cache resolves a tag to the digest seen back then, without asking the registry
-again. Pin plugins by digest (`@sha256:...`) if that window matters to you.
+Moonlit [does not check a cached copy again](../reference/plugin-system.md#the-content-cache). Set
+`cache: 'false'` for a release job that shares its cache with jobs that run untrusted code.
 
-Set `cache: 'false'` to turn it off.
+Give an HTTP or HTTPS plugin a new URL for each version, so a restored copy cannot hide an update at
+the same URL.

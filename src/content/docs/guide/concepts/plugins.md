@@ -19,7 +19,7 @@ implements the `moonlit:plugin` world. Every plugin exports four functions:
 
 - `describe` returns the plugin's name, version, description, optional icon and permission
   requests. It needs no configuration, so `moonlit plugin inspect` can call it without a pipeline.
-- `init` runs once during pipeline loading, after Moonlit checks the required grants. It receives
+- `init` runs once during pipeline loading, after Moonlit [checks the required grants](../../reference/wit-contract.md#exports). It receives
   the plugin's global `config` block and returns no value on success. An error stops the load.
 - `list-middlewares` returns the middlewares the plugin provides, each with a name, a description,
   and JSON Schemas for its config and its outputs. This drives discovery in `moonlit plugin inspect`,
@@ -36,17 +36,14 @@ cover; a program the plugin starts keeps your own access.
 
 ## Plugin URL Schemes
 
-You reference a plugin by URL, and the scheme decides how it gets resolved:
+You reference a plugin by URL, and the scheme decides where it comes from:
 
-| Scheme | Meaning | Resolution |
-|---|---|---|
-| `oci://<registry-host>/<namespace>/<name>:<tag>` | An OCI artifact, the usual way to distribute a plugin | Pulled from an OCI registry and cached locally by digest |
-| `file:///abs/path/plugin.wasm` | A local component file | Loaded straight from disk, which is what you want while developing a plugin |
-| `http(s)://.../plugin.wasm` | A remote component file | Downloaded and cached by URL hash |
+- `oci://registry.moonlit.rs/wolfware/git:1.0.0` is an OCI artifact.
+- `file:///abs/path/plugin.wasm` is a local component file.
+- `https://example.com/plugins/my-plugin.wasm` is a remote component file.
 
-Package-manager-style references, the kind older non-WASM plugin ecosystems use, will not work.
-Moonlit plugins ship as WASM components, so an unrecognized scheme fails immediately with a hint to
-switch to `oci://`.
+The [Configuration File Reference](../../reference/config-file.md#plugin-url-schemes) covers each
+scheme.
 
 ## Plugin Registration
 
@@ -73,9 +70,8 @@ Each entry takes:
 
 ## Plugin Loading and Lifecycle
 
-Moonlit resolves each plugin and checks the component contract before instantiation. An incompatible
-contract stops the load with exit code 3. Moonlit then reads the permission requests from `describe`.
-If any required grant is missing, it stops with exit code 2 before calling `init` on any plugin.
+Moonlit checks the contract and the grants of every plugin before it
+[initializes any](../../reference/wit-contract.md#exports).
 A grant lets the plugin use the requested capability. For example, a program you allow the plugin
 to start runs with [your own access](./sandboxing.md#programs-a-plugin-runs).
 
