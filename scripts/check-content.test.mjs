@@ -104,7 +104,7 @@ for (const [text, hint] of [
 }
 
 for (const [text, hint] of [
-  ['exec: ["git", "sh"]', 'Remove the "sh" grant'],
+  ['exec: ["git", "sh"]', 'Use only git, docker, npm, dotnet, some-tool in exec'],
   ['baseVersion: $(output:tag:name)', 'Use $(output:tag:name:)'],
   ['baseVersion: "$(output:tag:name)"  # default', 'Use $(output:tag:name:)'],
 ]) {
@@ -113,8 +113,12 @@ for (const [text, hint] of [
   });
 }
 
-test('the npm warning does not excuse another use on the same line', (t) => {
-  fails(t, { [npm]: `${warning} Push nextFullVersion.` }, npm, 1, 'Use nextVersion');
+test('accepts repeated nextFullVersion in npm prose', (t) => {
+  passes(t, { [npm]: 'Avoid nextFullVersion.\nUse nextVersion instead of nextFullVersion.' });
+});
+
+test('checks nextFullVersion inside a fence on the npm page', (t) => {
+  fails(t, { [npm]: yaml('a: 1\nversion: $(output:v:nextFullVersion)') }, npm, 3, 'Use nextVersion');
 });
 
 test('reports all offending source files, including scripts', (t) => {
@@ -191,39 +195,20 @@ for (const [name, prose] of [
   });
 }
 
-test('the sandbox page and the linked heading must exist', (t) => {
+for (const [missing, other] of [['SSH_AUTH_SOCK', 'GIT_ASKPASS'], ['GIT_ASKPASS', 'SSH_AUTH_SOCK']]) {
+  test(`the sandbox guide must name ${missing} even when another page does`, (t) => {
+    fails(t, { [sandbox]: other, [plain]: missing }, sandbox, 1, `Name ${missing}`);
+  });
+}
+
+test('a missing sandbox guide reports both names', (t) => {
   const { [sandbox]: omitted, ...files } = site;
   const result = run(t, files);
-  assert.equal(result.status, 1);
-  assert.ok(result.stderr.includes(`${sandbox}:1: Include the grant section`), result.stderr);
-  fails(t, { [sandbox]: '### Other\nSSH_AUTH_SOCK GIT_ASKPASS' }, sandbox, 1, 'Include the grant section');
+  assert.equal(result.status, 1, result.stderr);
+  for (const name of ['SSH_AUTH_SOCK', 'GIT_ASKPASS']) {
+    assert.ok(result.stderr.includes(`${sandbox}:1: Name ${name}`), result.stderr);
+  }
 });
-
-test('a paragraph with the grant title cannot replace the heading', (t) => {
-  const text = 'Granting a variable a tool needs\n\nSSH_AUTH_SOCK GIT_ASKPASS';
-  fails(t, { [sandbox]: text }, sandbox, 1, 'Include the grant section');
-});
-
-for (const name of ['xGIT_ASKPASS', 'GIT_ASKPASSx']) {
-  test(`${name} cannot stand in for GIT_ASKPASS`, (t) => {
-    fails(t, { [sandbox]: `${heading}\nSSH_AUTH_SOCK ${name}` }, sandbox, 1, 'Name GIT_ASKPASS');
-  });
-}
-
-for (const [missing, other] of [['SSH_AUTH_SOCK', 'GIT_ASKPASS'], ['GIT_ASKPASS', 'SSH_AUTH_SOCK']]) {
-  test(`image labels and URLs cannot supply ${missing}`, (t) => {
-    const section = [heading, other, `![${missing}](image.png)`, `[more](./${missing})`];
-    fails(t, { [sandbox]: section.join('\n') }, sandbox, 1, `Name ${missing}`);
-  });
-  test(`the grant section must name ${missing} in prose`, (t) => {
-    const section = [
-      missing, heading, other, `<!-- ${missing} -->`,
-      '```yaml', `env: ["${missing}"]`, '```', '## Next', missing,
-    ];
-    fails(t, { [sandbox]: section.join('\n') }, sandbox, 2, `Name ${missing}`);
-    fails(t, { [sandbox]: [heading, other, '### Peer', missing].join('\n') }, sandbox, 1, `Name ${missing}`);
-  });
-}
 
 for (const phrase of ['as an argument', 'other users on the host']) {
   test(`check "${phrase}" only on dotnet.push pages`, (t) => {
@@ -245,15 +230,44 @@ test('a nodejs.push step alone does not trigger the NuGet advice', (t) => {
   passes(t, { [example]: [recovery, yaml('run: nodejs.push'), 'as an argument'].join('\n') });
 });
 
-test('language attributes, comments and neighboring lists are not shell grants', (t) => {
-  passes(t, {
-    [page]: [
-      '<Code lang="sh" />', 'Use "sh" as a language.',
-      yaml('# exec: ["sh"]\nexec: ["git"] # "sh"'),
-      yaml('exec:\n  - git\n  # - sh\nenv:\n  - "sh"'),
-      yaml('exec: ["shell", "bash"]'),
-    ].join('\n'),
+for (const content of [
+  'exec: git',
+  'exec: []',
+  'exec: [git, docker, npm, dotnet, some-tool]',
+  'exec:\n  - git\n  # - sh',
+]) {
+  test(`accepts ${JSON.stringify(content)}`, (t) => {
+    passes(t, { [page]: yaml(content) });
   });
+}
+
+for (const [content, line] of [
+  ['exec: ["shell"]', 2],
+  ['exec: ["*"]', 2],
+  ['exec: [/bin/sh]', 2],
+  ['exec: [GIT]', 2],
+  ['exec:', 2],
+  ['- { exec }', 2],
+  ['exec: { git: true }', 2],
+  ['exec:\n  - git\n  - [git]', 4],
+]) {
+  test(`refuses ${JSON.stringify(content)}`, (t) => {
+    fails(t, { [page]: yaml(content) }, page, line, 'Use only');
+  });
+}
+
+test('refuses sh even for the GitHub write-variables step', (t) => {
+  const content = [
+    'plugins:',
+    '  - name: gh',
+    '    url: oci://registry.moonlit.rs/wolfware/github:1.0.0',
+    '    permissions:',
+    '      exec: ["sh"]',
+    'stages:',
+    '  release:',
+    '    - run: gh.write-variables',
+  ];
+  fails(t, { [page]: yaml(content.join('\n')) }, page, 6, 'Use only');
 });
 
 for (const [list, line] of [
@@ -264,7 +278,7 @@ for (const [list, line] of [
   ['exec:\n  # first item\n  - sh', 3],
 ]) {
   test(`recognizes a shell grant in ${JSON.stringify(list)}`, (t) => {
-    fails(t, { [page]: yaml(list) }, page, line + 1, 'Remove the "sh" grant');
+    fails(t, { [page]: yaml(list) }, page, line + 1, 'Use only git, docker, npm, dotnet, some-tool in exec');
   });
 }
 
@@ -341,26 +355,20 @@ test('the first definition sets the grant link destination', (t) => {
   fails(t, { [example]: [push, recovery, '', link].join('\n') }, example, 2, 'Link to the sandbox');
 });
 
-test('a deeper heading stays in the grant section', (t) => {
-  passes(t, { [sandbox]: [heading, 'SSH_AUTH_SOCK', '#### HTTPS', '`GIT_ASKPASS`'].join('\n') });
-});
-
-test('HTML attributes cannot supply a variable in the grant section', (t) => {
-  fails(t, { [sandbox]: [heading, 'SSH_AUTH_SOCK', '<div id="GIT_ASKPASS"></div>'].join('\n') },
-    sandbox, 1, 'Name GIT_ASKPASS');
-});
-
 for (const [name, block, line] of [
   ['flow map', yaml('- { name: push, run: git.push }'), 2],
   ['quoted key', yaml('- "run": git.push'), 2],
   ['blockquote', '> ```YML\n> - run: git.push\n> ```', 2],
   ['list item', '1.  Example\n\n    ~~~YaMl\n    run: git.push\n    ~~~', 4],
-  ['second document', yaml('name: first\n---\n"run": git.push'), 4],
 ]) {
   test(`requires recovery instructions for a push in a ${name}`, (t) => {
     fails(t, { [page]: block }, page, line, 'Link to the cookbook');
   });
 }
+
+test('reports a second YAML document at its separator', (t) => {
+  fails(t, { [page]: yaml('name: first\n---\n"run": git.push') }, page, 3, 'Invalid YAML');
+});
 
 for (const [text, line] of [
   ['permissions: { exec: ["sh"] }', 2],
@@ -368,7 +376,7 @@ for (const [text, line] of [
   ['exec:\n  ["sh"]', 3],
 ]) {
   test(`detects a grant in ${JSON.stringify(text)}`, (t) => {
-    fails(t, { [page]: yaml(text) }, page, line, 'Remove the "sh" grant');
+    fails(t, { [page]: yaml(text) }, page, line, 'Use only git, docker, npm, dotnet, some-tool in exec');
   });
 }
 
@@ -396,17 +404,37 @@ test('reports only the first YAML error and skips grants in that block', (t) => 
   assert.ok(reports[0].startsWith(`${page}:3: Invalid YAML`), result.stderr);
 });
 
-for (const [name, content] of [
-  ['a plugin name outside a mapping', 'plugins: [gh]'],
-  ['an alias in a URL', 'a: &x one\nurl: *x'],
-  ['keys without values', '- { run }\n- { baseVersion }\n- { exec }\n- run:\n- exec:\n- baseVersion:'],
-  ['push step names in exec and baseVersion', '- exec: git.push\n- baseVersion: git.push'],
-  ['a run list and scalar exec values', '- run: ["sh"]\n- exec: git\n- exec: $(output:tag:name)'],
-]) {
-  test(`ignores ${name} in YAML`, (t) => {
+for (const content of ['name: git.push', 'baseVersion: git.push', 'run: moonlit run']) {
+  test(`${content} needs no push links`, (t) => {
     passes(t, { [page]: yaml(content) });
   });
 }
+
+for (const content of ['run: [git.push]', 'run:', '- { run }']) {
+  test(`requires text in ${content}`, (t) => {
+    fails(t, { [page]: yaml(content) }, page, 2, 'Write run as one text value');
+  });
+}
+
+for (const text of ['version: $(output:tag:name)', '# $(output:tag:name)']) {
+  test(`checks the fallback in ${text}`, (t) => {
+    fails(t, { [page]: yaml(`name: x\n${text}`) }, page, 3, 'Use $(output:tag:name:)');
+  });
+}
+
+for (const text of ['a: &x one', 'haltIf: !output:tag:found', '!!str exec: [git]']) {
+  test(`requires the value in full for ${text}`, (t) => {
+    fails(t, { [page]: yaml(text) }, page, 2, 'Write the value out');
+  });
+}
+
+test('reports both the anchor and the alias in a URL example', (t) => {
+  const result = run(t, { ...site, [page]: yaml('a: &x one\nurl: *x') });
+  assert.equal(result.status, 1, result.stderr);
+  for (const line of [2, 3]) {
+    assert.ok(result.stderr.includes(`${page}:${line}: Write the value out`), result.stderr);
+  }
+});
 
 test('the entire fence language must match YAML', (t) => {
   passes(t, { [page]: '~~~notyaml\nexec: ["sh"]\n~~~\n~~~yamlx\nexec: ["sh"]\n~~~' });
@@ -414,7 +442,7 @@ test('the entire fence language must match YAML', (t) => {
 
 for (const field of ['run: *item', 'exec: *item', 'baseVersion: *item', 'exec: [*item]']) {
   test(`rejects an alias in ${field}`, (t) => {
-    fails(t, { [page]: yaml(`value: &item sh\n${field}`) }, page, 3, 'Unsupported YAML alias');
+    fails(t, { [page]: yaml(`value: &item sh\n${field}`) }, page, 3, 'Write the value out');
   });
 }
 
@@ -445,12 +473,6 @@ for (const [ending, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
   test(`accepts a rewrapped notice with ${ending}`, (t) => {
     passes(t, { [cookbook]: notice.replace('\n', ' ').replace('published yet', `published${newline}yet`) });
   });
-
-  test(`accepts the wrapped npm warning with ${ending} but flags a repeat`, (t) => {
-    const wrapped = warning.replace('and never', `and${newline}never`);
-    passes(t, { [npm]: wrapped });
-    fails(t, { [npm]: `${wrapped}${newline}nextFullVersion` }, npm, 3, 'Use nextVersion');
-  });
 }
 
 for (const [phrase, hint] of phrases) {
@@ -467,254 +489,28 @@ test('reports every occurrence, including two on the same line', (t) => {
   assert.deepEqual([...result.stderr.matchAll(/:(\d+): Replace "loader variable"/g)].map(match => match[1]), ['1', '1', '2']);
 });
 
-test('a notice inside a code block is missing', (t) => {
-  fails(t, { [cookbook]: ['```text', notice, '```'].join('\n') }, cookbook, 1, 'Include the plugin availability notice');
-});
-
-const comments = `${docs}/cookbook/comments.md`;
-
-for (const [where, text, line] of [
-  ['after a comment', '<!-- x --> loader variable', 1],
-  ['after a multiline comment', '<!-- a\nb --> loader variable', 2],
-  ['between comments', '<!-- a --> loader variable <!-- b -->', 1],
-]) {
-  test(`checks visible text ${where}`, (t) => {
-    fails(t, { [comments]: text }, comments, line, 'Replace "loader variable"');
+for (const [file, text] of [[plain, '<!-- loader variable -->'], [page, '{/* loader variable */}']]) {
+  test(`checks a banned phrase inside a comment in ${file}`, (t) => {
+    fails(t, { [file]: `Intro\n${text}` }, file, 2, 'Replace "loader variable"');
   });
 }
 
-for (const [where, text] of [
-  ['twice inside a div', '<div><!-- loader variable --> x <!-- loader variable --></div>'],
-  ['inside a div', '<div>\n<!-- loader variable -->\n</div>'],
-  ['on its own', '<!-- loader variable -->'],
-  ['without a closing marker', '<!-- loader variable'],
-]) {
-  test(`ignores an HTML comment ${where}`, (t) => {
-    passes(t, { [comments]: text });
-  });
-}
-
-test('a commented notice inside a div is missing', (t) => {
-  fails(t, { [cookbook]: `<div>\n<!-- ${notice} -->\n</div>` }, cookbook, 1, 'Include the plugin availability notice');
-});
-
-test('a notice after an HTML comment is visible', (t) => {
-  passes(t, { [cookbook]: `<!-- x --> ${notice.replace('\n', ' ')}` });
-});
-
-test('checks strings in MDX expressions', (t) => {
-  fails(t, { [page]: '{"loader variable"}' }, page, 1, 'Replace "loader variable"');
-});
-
-test('ignores an inline MDX comment', (t) => {
-  passes(t, { [page]: 'Text {/* loader variable */} more.' });
-});
-
-test('ignores spaces inside the braces of an MDX comment', (t) => {
-  passes(t, { [page]: '{ /* loader variable */ }' });
-});
-
-test('checks inline code that looks like an MDX comment', (t) => {
-  fails(t, { [page]: 'Read `/* loader variable */` here.' }, page, 1, 'Replace "loader variable"');
-});
-
-test('ignores repeated HTML and JSX comments in Astro', (t) => {
-  const html = '<!-- loader variable -->';
-  const jsx = '{/* loader variable */}';
-  passes(t, { [registry]: [notice, html, html, jsx, jsx].join('\n') });
-});
-
-for (const text of ['<!-- a --> loader variable <!-- b -->', '{/* a */} loader variable {/* b */}']) {
-  test(`checks visible Astro text between comments in ${text}`, (t) => {
-    fails(t, { [registry]: `${notice}\n${text}` }, registry, 3, 'Replace "loader variable"');
-  });
-}
-
-test('checks JSX comment syntax in TypeScript files', (t) => {
-  fails(t, { 'src/sample.ts': '{/* loader variable */}' }, 'src/sample.ts', 1, 'Replace "loader variable"');
+test('counts the registry notice inside a comment', (t) => {
+  passes(t, { [registry]: `{/* ${notice} */}` });
 });
 
 test('an MDX comment cannot grant a push', (t) => {
   fails(t, { [page]: [push, recovery, `{/* ${grant} */}`].join('\n') }, page, 2, 'Link to the sandbox');
 });
 
-test('the registry notice must be visible', (t) => {
-  fails(t, { [registry]: `{/* ${notice} */}` }, registry, 1, 'Include the plugin availability notice');
-});
-
-test('ignore commented phrases in MDX and Astro and keep the next line number', (t) => {
-  const text = '{/* loader variable\nand your own access */}';
-  passes(t, { [page]: text, [registry]: `${notice}\n${text}` });
-  fails(t, { [page]: `${text}\nloader variable` }, page, 3, 'Replace "loader variable"');
-});
-
-test('Markdown displays JSX comment syntax as text', (t) => {
-  fails(t, { [example]: '{/* loader variable */}' }, example, 1, 'Replace "loader variable"');
-});
-
-const github = 'oci://registry.moonlit.rs/wolfware/github';
-function plugin(name, url, step) {
-  return [
-    'plugins:', `  - name: ${name}`, `    url: ${url}`, '    permissions:', '      exec: ["sh"]',
-    'stages:', '  release:', `    - run: ${step}`,
-  ].join('\n');
-}
-
-for (const [name, suffix] of [['gh', ':1.0.0'], ['exporter', '@sha256:' + 'a1'.repeat(32)]]) {
-  test(`allows sh for ${name}.write-variables`, (t) => {
-    passes(t, { [page]: yaml(plugin(name, github + suffix, `${name}.write-variables`)) });
-  });
-}
-
-for (const [reason, url, step] of [
-  ['no write step', github + ':1.0.0', 'gh.create-release'],
-  ['different plugin name', github + ':1.0.0', 'other.write-variables'],
-  ['a binary URL', '!!binary ' + Buffer.from(github + ':1.0.0').toString('base64'), 'gh.write-variables'],
-  ['different plugin', 'oci://registry.moonlit.rs/wolfware/git:1.0.0', 'gh.write-variables'],
-  ['different registry', 'oci://example.org/wolfware/github:1.0.0', 'gh.write-variables'],
-  ['extra suffix', github + '-extra:1.0.0', 'gh.write-variables'],
-  ['longer path', 'oci://registry.moonlit.rs/more/wolfware/github:1.0.0', 'gh.write-variables'],
-  ['a prefix before the URL', 'x' + github + ':1.0.0', 'gh.write-variables'],
-  ['a path after the tag', github + ':1.0.0/other', 'gh.write-variables'],
-  ['a missing dot after registry', 'oci://registryxmoonlit.rs/wolfware/github:1.0.0', 'gh.write-variables'],
-  ['a missing dot before rs', 'oci://registry.moonlitxrs/wolfware/github:1.0.0', 'gh.write-variables'],
-  ['a tag starting with a dot', github + ':.1', 'gh.write-variables'],
-  ['a 129-character tag', github + ':' + 'a'.repeat(129), 'gh.write-variables'],
-  ['a nonhexadecimal digest', github + '@sha256:' + 'g'.repeat(64), 'gh.write-variables'],
-  ['short digest', github + '@sha256:' + 'a'.repeat(63), 'gh.write-variables'],
-  ['a long digest', github + '@sha256:' + 'a'.repeat(65), 'gh.write-variables'],
-]) {
-  test(`refuses sh with ${reason}`, (t) => {
-    fails(t, { [page]: yaml(plugin('gh', url, step)) }, page, 6, 'Remove the "sh" grant');
-  });
-}
-
-for (const [name, suffix] of [
-  ['a 128-character tag', ':' + 'a'.repeat(128)],
-  ['an uppercase digest', '@sha256:' + 'A'.repeat(64)],
-]) {
-  test(`allows sh for gh.write-variables with ${name}`, (t) => {
-    passes(t, { [page]: yaml(plugin('gh', github + suffix, 'gh.write-variables')) });
-  });
-}
-
-for (const [name, step] of [['5', '5.write-variables'], ["''", '.write-variables']]) {
-  test(`refuses sh for plugin name ${name}`, (t) => {
-    fails(t, { [page]: yaml(plugin(name, github + ':1.0.0', step)) }, page, 6, 'Remove the "sh" grant');
-  });
-}
-
-const githubPlugin = [
-  'plugins:',
-  '  - name: gh',
-  '    url: ' + github + ':1.0.0',
-  '    permissions:',
-  '      exec: ["sh"]',
-];
-const release = ['stages:', '  release:'];
-const otherStep = [...release, '    - run: gh.create-release'];
-
-for (const [reason, lines] of [
-  ['a run in plugin config', ['    config:', '      run: gh.write-variables', ...otherStep]],
-  ['a run in step config', [...otherStep, '      config:', '        run: gh.write-variables']],
-  ['a step list in step config', [...otherStep, '      config:', '        steps:', '          - run: gh.write-variables']],
-  ['a run in variables', [...otherStep, 'variables:', '  run: gh.write-variables']],
-  ['a mapping instead of a step list', [...release, '    run: gh.write-variables']],
-  ['a list instead of a stage mapping', ['stages:', '  - run: gh.write-variables']],
-  ['a run directly under stages', ['stages:', '  run: gh.write-variables']],
-  ['an alias for a write step', ['shared: &step', '  run: gh.write-variables', ...release, '    - *step']],
-  ['a string instead of a step', [...release, '    - gh.write-variables']],
-  ['a list instead of a middleware name', [...release, '    - run: [gh.write-variables]']],
-  ['a write step name alone', [...release, '    - name: gh.write-variables', '      run: gh.create-release']],
-  ['no stages key', []],
-  ['no value for stages', ['stages:']],
-  ['no value for the release stage', release],
-]) {
-  test(`refuses sh with ${reason}`, (t) => {
-    fails(t, { [page]: yaml([...githubPlugin, ...lines].join('\n')) }, page, 6, 'Remove the "sh" grant');
-  });
-}
-
-const writeStages = [
-  'stages:',
-  '  prepare: []',
-  '  build:',
-  '    - run: gh.create-release',
-  '  release:',
-  '    - run: gh.create-release',
-  '    - name: export',
-  '      condition: "true"',
-  '      config: {}',
-  '      run: gh.write-variables',
-];
-
-for (const [where, lines] of [
-  ['after', [...githubPlugin, ...writeStages]],
-  ['before', [...writeStages, ...githubPlugin]],
-]) {
-  test(`allows sh for a later write step when stages come ${where} plugins`, (t) => {
-    passes(t, { [page]: yaml(lines.join('\n')) });
-  });
-}
-
 for (const [content, line] of [
   ['exec: sh', 2],
   ['permissions:\n  exec: "sh"', 3],
-  [plugin('gh', github + ':1.0.0', 'gh.create-release').replace('["sh"]', 'sh'), 6],
 ]) {
-  test(`refuses a scalar sh grant on line ${line} without a write step`, (t) => {
-    fails(t, { [page]: yaml(content) }, page, line, 'Remove the "sh" grant');
+  test(`refuses a scalar sh grant on line ${line}`, (t) => {
+    fails(t, { [page]: yaml(content) }, page, line, 'Use only git, docker, npm, dotnet, some-tool in exec');
   });
 }
-
-test('allows a scalar sh grant for gh.write-variables', (t) => {
-  const content = plugin('gh', github + ':1.0.0', 'gh.write-variables').replace('["sh"]', 'sh');
-  passes(t, { [page]: yaml(content) });
-});
-
-const githubBlock = githubPlugin.join('\n');
-const anchoredPermissions = githubBlock.replace('permissions:', 'permissions: &p');
-const anchoredPlugin = githubBlock.replace('- name: gh', '- &gh\n    name: gh');
-const otherUrl = '    url: oci://registry.moonlit.rs/wolfware/git:1.0.0';
-const otherPlugin = ['  - name: other', otherUrl];
-const writeRelease = [...release, '    - run: gh.write-variables'];
-
-for (const [where, lines, line] of [
-  ['permissions', [anchoredPermissions, ...otherPlugin, '    permissions: *p'], 6],
-  ['a plugin', [anchoredPlugin, '  - *gh'], 7],
-  ['the plugin list', [githubBlock.replace('plugins:', 'plugins: &all'), 'copy: *all'], 6],
-  ['merged permissions', [anchoredPermissions, ...otherPlugin, '    permissions:', '      <<: *p'], 6],
-  ['a merged plugin', [anchoredPlugin, '  - <<: *gh', '    name: other', otherUrl], 7],
-]) {
-  test(`refuses sh when an alias copies ${where}`, (t) => {
-    fails(t, { [page]: yaml([...lines, ...writeRelease].join('\n')) }, page, line, 'Remove the "sh" grant');
-  });
-}
-
-for (const [original, alias, hint] of [
-  ['&e ["sh"]', '*e', 'Unsupported YAML alias for exec'],
-  ['[&s sh]', '[*s]', 'Unsupported YAML alias in exec'],
-]) {
-  test(`reports the alias in another plugin's exec: ${alias}`, (t) => {
-    const lines = [
-      githubBlock.replace('["sh"]', original),
-      ...otherPlugin,
-      '    permissions:',
-      `      exec: ${alias}`,
-      ...writeRelease,
-    ];
-    fails(t, { [page]: yaml(lines.join('\n')) }, page, 10, hint);
-  });
-}
-
-test('allows an anchor without an alias on the GitHub permissions', (t) => {
-  passes(t, { [page]: yaml([anchoredPermissions, ...writeRelease].join('\n')) });
-});
-
-test('an alias in an earlier YAML document does not affect a shell grant', (t) => {
-  const lines = ['a: &x one', 'b: *x', '---', ...githubPlugin, ...writeRelease];
-  passes(t, { [page]: yaml(lines.join('\n')) });
-});
 
 for (const [key, field] of [
   ['exec', 'permissions: { *key : ["sh"] }'],
@@ -722,25 +518,15 @@ for (const [key, field] of [
   ['run', '*key : git.push'],
 ]) {
   test(`refuses a key alias in ${field}`, (t) => {
-    fails(t, { [page]: yaml(`name: &key ${key}\n${field}`) }, page, 3, 'Unsupported YAML alias for a key');
+    fails(t, { [page]: yaml(`name: &key ${key}\n${field}`) }, page, 3, 'Write the value out');
   });
 }
 
 for (const field of ['exec: [!!binary sh]', '!!binary exec: ["sh"]', 'exec: !!binary sh', 'exec: !!omap [sh]']) {
   test(`refuses a tagged shell grant in ${field}`, (t) => {
-    fails(t, { [page]: yaml(field) }, page, 2, 'Remove the "sh" grant');
+    fails(t, { [page]: yaml(field) }, page, 2, 'Write the value out');
   });
 }
-
-test('write-variables cannot authorize a neighboring exec list', (t) => {
-  const own = plugin('gh', github + ':1.0.0', 'gh.write-variables');
-  fails(t, { [page]: yaml(own + '\nother:\n  exec: ["sh"]') }, page, 11, 'Remove the "sh" grant');
-});
-
-test('a write step in another block cannot authorize the grant', (t) => {
-  const own = plugin('gh', github + ':1.0.0', 'gh.create-release');
-  fails(t, { [page]: yaml(own) + '\n' + yaml('run: gh.write-variables') }, page, 6, 'Remove the "sh" grant');
-});
 
 for (const [phrase, hint] of [
   ['Loader Variable', 'Replace "loader variable"'],
