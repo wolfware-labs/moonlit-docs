@@ -22,9 +22,9 @@ moonlit login ghcr.io --username my-user --token "$GHCR_TOKEN"
 
 Moonlit saves credentials by host in `~/.config/moonlit/credentials.toml` (mode `0600` on Unix). With `--token` alone, a terminal prompts for a username. Leave it blank to save a token-only credential, or enter a username for Basic auth. In CI with noninteractive stdin, omitting `--username` saves a token-only credential without prompting.
 
-For both pulls and pushes, Moonlit checks for inline credentials for the host in `~/.docker/config.json` before trying its own file. If Docker stores credentials only in a helper, use `moonlit login`.
+If Docker keeps your login in a credential helper, use [`moonlit login`](../../reference/cli.md#moonlit-login-host).
 
-`moonlit logout [host]` tries to revoke any token-only credential before removing it locally, even if you supplied it manually. `--local` skips revocation. Basic credentials are only removed locally. See the [CLI reference](../../reference/cli.md#moonlit-login-host) for login options.
+`moonlit logout [host]` removes a saved credential. See the [CLI reference](../../reference/cli.md#moonlit-login-host) for login and logout options.
 
 ## Build and Publish
 
@@ -67,7 +67,7 @@ plugins:
     url: "oci://ghcr.io/acme/my-plugin:1.0.0"
 ```
 
-Pulled plugins are cached locally by content digest. A tag reference is re-checked for a new digest after a 15-minute TTL; a digest-pinned reference never needs the network again once cached. `--offline` on `moonlit run` fails instead of pulling on a cache miss.
+Moonlit [caches a pulled plugin and does not check the copy again](../../reference/plugin-system.md#the-content-cache).
 
 ## Next Steps
 

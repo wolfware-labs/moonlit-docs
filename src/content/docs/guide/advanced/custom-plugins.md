@@ -13,14 +13,14 @@ Moonlit plugins are **WebAssembly components**, built for WASI Preview 2 and the
 
 ## Scaffold a New Plugin
 
-:::caution[Moonlit 6.0.1 needs the PDK source]
-Moonlit 6.0.1 accepts only plugins built for `moonlit:plugin@0.4.0`. Without `--pdk-path`, its `moonlit plugin new` always writes `moonlit-pdk` 0.1.0 to `Cargo.toml`, whatever newer versions are on crates.io. That version targets `moonlit:plugin@0.3.0`, and so does 0.2.0. A plugin built with either compiles, but `moonlit plugin inspect` and `moonlit plugin publish` refuse it with exit code 2, and a pipeline that uses it fails to load with exit code 3.
+:::caution[Moonlit 6.1.0 needs the PDK source]
+Moonlit 6.1.0 accepts only plugins built for `moonlit:plugin@0.4.0`. Without `--pdk-path`, its `moonlit plugin new` always writes `moonlit-pdk` 0.1.0 to `Cargo.toml`, whatever newer versions are on crates.io. That version targets `moonlit:plugin@0.3.0`, and so does 0.2.0. A plugin built with either compiles, but `moonlit plugin inspect` and `moonlit plugin publish` refuse it with exit code 2, and a pipeline that uses it fails to load with exit code 3.
 
-With Moonlit 6.0.1, check out the source of that release and pass its `crates/pdk` folder with `--pdk-path`, as the commands below do.
+With Moonlit 6.1.0, check out the source of that release and pass its `crates/pdk` folder with `--pdk-path`, as the commands below do.
 :::
 
 ```bash
-git clone --depth 1 --branch moonlit-v6.0.1 https://github.com/wolfware-labs/moonlit
+git clone --depth 1 --branch moonlit-v6.1.0 https://github.com/wolfware-labs/moonlit
 moonlit plugin new my-plugin --pdk-path "$PWD/moonlit/crates/pdk"
 ```
 
@@ -226,7 +226,7 @@ Does things
 
 ## Using the Plugin Locally
 
-Before publishing, reference the built component directly from a pipeline for testing. A `file://` plugin is never cached, so rebuilding and re-running picks up the change immediately:
+Before publishing, reference the built component directly from a pipeline for testing. A `file://` plugin is [never cached](../../reference/plugin-system.md#the-content-cache), so rebuilding and re-running picks up the change immediately:
 
 ```yaml
 plugins:

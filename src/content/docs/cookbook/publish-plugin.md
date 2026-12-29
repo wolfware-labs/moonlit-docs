@@ -16,12 +16,12 @@ A step-by-step CLI workflow that scaffolds a Rust plugin crate, builds it into a
 
 Scaffolding is optional, since you can start from an existing crate instead, but it is the fastest way to get a working plugin skeleton.
 
-:::caution[Moonlit 6.0.1 needs the PDK source]
+:::caution[Moonlit 6.1.0 needs the PDK source]
 The commands below build against the PDK source from the release tag. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) explains why.
 :::
 
 ```bash
-git clone --depth 1 --branch moonlit-v6.0.1 https://github.com/wolfware-labs/moonlit
+git clone --depth 1 --branch moonlit-v6.1.0 https://github.com/wolfware-labs/moonlit
 moonlit plugin new my-plugin --namespace acme --license "MIT OR Apache-2.0" \
   --pdk-path "$PWD/moonlit/crates/pdk"
 cd my-plugin
@@ -49,7 +49,7 @@ Moonlit runs the component's metadata exports with no capability grants. It prin
 
 ## 4. Log in
 
-Moonlit tries inline Docker credentials for the target host first. If you have none or use a Docker credential helper, sign in with Moonlit.
+If Docker keeps your login in a credential helper, or you have not logged in, use [`moonlit login`](../reference/cli.md#moonlit-login-host).
 
 ```bash
 moonlit login ghcr.io --username my-user --token "$GHCR_TOKEN"

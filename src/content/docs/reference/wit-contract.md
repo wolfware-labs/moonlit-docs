@@ -35,7 +35,7 @@ and outgoing HTTP is linked at run time instead. Plugin authors never target it.
 | `0.3.0` | Middleware config was split into a typed input and a typed output: `middleware-info` now carries `input-schema` and `output-schema`. |
 | `0.4.0` | Plugins declare permissions in `plugin-metadata` through `describe`. `init` returns no metadata on success. |
 
-Moonlit 6.0.1 supports `moonlit:plugin@0.4.0`. Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin code. An older or unknown contract gives exit code 2. [Rebuild the plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for the supported contract. A pipeline containing an incompatible component fails to load with exit code 3.
+Moonlit 6.1.0 supports `moonlit:plugin@0.4.0`. Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin code. An older or unknown contract gives exit code 2. [Rebuild the plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for the supported contract. A pipeline containing an incompatible component fails to load with exit code 3.
 
 ## The JSON boundary
 
@@ -271,7 +271,7 @@ APIs directly, only through the `Context`.
 | Export | Called | Purpose |
 |---|---|---|
 | `describe` | During pipeline loading, plugin checks, inspection and publishing | Reports the plugin's identity, description, optional icon and permission requests without needing config. Missing required grants stop pipeline loading before `init` (exit 2). |
-| `init` | Once per instance during pipeline loading, after grant checks | Validates and binds the plugin's `config:` block. Success carries no value. An error aborts loading (exit 3). |
+| `init` | Once per instance during pipeline loading, after the required grants of every plugin are checked | Validates and binds the plugin's `config:` block. Success carries no value. An error aborts loading (exit 3). |
 | `list-middlewares` | After `init` during pipeline loading, or alongside `describe` for plugin checks, inspection and publishing | Lists middlewares and their schemas. An unknown middleware in `run:` aborts loading (exit 2). |
 | `execute` | For each step that runs | Runs one middleware with the step's substituted config and returns a `middleware-result`. |
 

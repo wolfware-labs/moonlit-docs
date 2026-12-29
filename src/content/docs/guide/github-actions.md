@@ -138,10 +138,8 @@ The plugin content store is cached automatically, keyed on the runner OS and a h
 matched by `cache-dependency-path`. Put `setup-moonlit` **after** `actions/checkout`; before it,
 no config file is visible and caching is skipped with a log line saying so.
 
-The store addresses plugin content by sha256, so a stale content entry is a cache miss, never a
-wrong plugin. The store also keeps each mutable tag's resolution to a digest for 15 minutes, and
-that record is cached along with everything else: a job that starts within 15 minutes of the run
-that primed the cache resolves a tag to the digest seen back then, without asking the registry
-again. Pin plugins by digest (`@sha256:...`) if that window matters to you.
+Moonlit [does not check a cached copy again](../reference/plugin-system.md#the-content-cache). Set
+`cache: 'false'` for a release job that shares its cache with jobs that run untrusted code.
 
-Set `cache: 'false'` to turn it off.
+Give an HTTP or HTTPS plugin a new URL for each version, so a restored copy cannot hide an update at
+the same URL.

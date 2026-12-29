@@ -50,9 +50,9 @@ Plugins are WebAssembly components targeting WASI Preview 2 and the `moonlit:plu
 Running a pipeline follows the same sequence regardless of what plugins it uses:
 
 1. Parse. The CLI reads the YAML file. The engine parses it and checks that every `run:` reference names a declared plugin alias.
-2. Load plugins. The engine resolves the components, checks their contracts and instantiates them. It reads their permission requests with `describe`, checks the required grants and calls `init` and `list-middlewares`.
+2. Load plugins. The engine resolves each plugin, checks its contract and grants, and [initializes it](../../reference/wit-contract.md#exports).
 3. Flatten stages. The engine checks middleware names against the exports of each plugin, even in stages you leave out. It flattens the stages selected by `-s` or `--stages` into one list of steps in declaration order. See [Stages and Steps](./stages-steps.md).
-4. Execute steps, one after another. For each step the engine checks for cancellation, reports progress, evaluates `condition` and skips the step if it comes back falsy, merges the step's `config` over the accumulated configuration with `$(...)` substitution, calls the plugin's `execute` export (bounded by `--step-timeout` when one is set), records a `StepResult` of name, success, skipped, duration, and error, logs any warnings, stops the pipeline on failure unless `continueOnError` is set, appends the step's outputs under `output:<stepName>:<key>`, and finally evaluates `haltIf`, cleanly stopping the pipeline if it comes back truthy.
+4. Execute steps in order. [Configuration](./configuration.md#the-accumulator-configuration-layering) says which values a step receives and when its outputs become available.
 5. Summarize. Pretty and plain modes print a summary table. JSON mode emits a `pipeline_finished` event with the summary. The exit code reflects the outcome.
 
 ## Plugin Lifetime and Shared State
@@ -61,9 +61,7 @@ Each plugin gets one component instance for the whole pipeline run, created duri
 
 ## Error Handling and Exit Codes
 
-The engine's errors map to a small, doc-promised set of process exit codes: `0` success, `1` general/unexpected error, `2` configuration error, `3` plugin load error, `4` pipeline execution error (a step failed).
-
-A failing step stops the pipeline by default, and `continueOnError: true` on a step lets the run carry on past it. Traps are a separate matter. `wasmtime` permanently poisons a component's `Store` after a trap, so a plugin that traps cannot safely keep running for the rest of the pipeline. The engine marks the *plugin* itself unavailable, and any later step targeting it fails fast instead of quietly losing that plugin's in-memory state. A step that exceeds `--step-timeout` is handled the same way, and it aborts the run outright even with `continueOnError` set, because its interrupted instance cannot be reused.
+The [exit code](../../reference/error-handling.md#exit-codes) says what kind of failure ended a run, and [Step Properties](../../reference/config-file.md#step-properties) says what a failing step does to it.
 
 ## Next Steps
 
