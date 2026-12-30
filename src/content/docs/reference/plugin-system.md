@@ -29,9 +29,9 @@ pipeline from loading (exit code 3).
 
 | Source | Reuse | Download check |
 |---|---|---|
-| OCI tag | Reused. Moonlit looks the tag up again after 15 minutes. | The digest is checked. |
-| OCI digest pin | Reused with no lookup. | The digest is checked. |
-| HTTP or HTTPS | Reused as long as the URL is the same, even if the file behind it changes. | Not checked. |
+| OCI tag | Moonlit looks up the tag's manifest digest again after 15 minutes. Tags that resolve to the same digest share one cached copy. | The digest is checked. |
+| OCI digest pin | Moonlit skips the tag lookup. It still needs to download the plugin if the cache has no copy for that manifest digest. | The digest is checked. |
+| HTTP or HTTPS | Moonlit checks the cache for the full URL you specify, before any redirects. Changing the file at that URL does not refresh the cached copy. | Not checked. |
 | `file://` | Never cached. Read from disk each time. | Nothing is downloaded. |
 
 A cached copy is not checked again.
