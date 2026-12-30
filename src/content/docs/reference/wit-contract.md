@@ -49,7 +49,7 @@ A CLI supports its own contract and earlier patch versions of the same minor ver
 | Earlier minor version, such as `0.3.0` | No | [Rebuild the plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) |
 
 Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin
-code, and exit with code 2 for one the CLI does not support. A pipeline containing such a component
+code, and exit with code 2 for one that the CLI does not support. A pipeline containing such a component
 fails to load with exit code 3. For a newer contract, the message ends with `upgrade the CLI`.
 
 A patch version of the contract can only add imports:
