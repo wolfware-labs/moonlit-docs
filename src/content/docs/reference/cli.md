@@ -74,7 +74,7 @@ On success, prints `✔ Configuration valid` and exits `0`. On failure, it print
 
 ## `moonlit search`
 
-Search the registry by keyword. Results show the latest version of each match, its verification status and the middlewares it exports. If that version targets a different plugin contract, `search` flags it. [`moonlit add`](#moonlit-add) can pick an older, compatible version.
+Search the registry by keyword. Results show the latest version of each match, its verification status and the middlewares it exports. If that version targets a [plugin contract the CLI does not support](./wit-contract.md#supported-versions), `search` flags it. [`moonlit add`](#moonlit-add) can pick an older, compatible version.
 
 ```text
 moonlit search <query> [--limit <count>] [--registry <host-or-url>]
@@ -148,7 +148,7 @@ Moonlit writes updates that need no new grants without asking, with or without a
 
 ## `moonlit doctor`
 
-Check that each plugin resolves, targets the supported contract and has the required grants. Moonlit can grant missing permissions and move incompatible registry plugins to compatible versions. It leaves digest pins in place.
+Check that each plugin resolves, targets a [contract the CLI supports](./wit-contract.md#supported-versions) and has the required grants. Moonlit can grant missing permissions and move incompatible registry plugins to compatible versions. It leaves digest pins in place.
 
 ```text
 moonlit doctor [-f|--file-path <path>] [-y|--yes] [--major]

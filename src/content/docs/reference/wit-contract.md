@@ -35,7 +35,31 @@ and outgoing HTTP is linked at run time instead. Plugin authors never target it.
 | `0.3.0` | Middleware config was split into a typed input and a typed output: `middleware-info` now carries `input-schema` and `output-schema`. |
 | `0.4.0` | Plugins declare permissions in `plugin-metadata` through `describe`. `init` returns no metadata on success. |
 
-Moonlit 6.1.0 supports `moonlit:plugin@0.4.0`. Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin code. An older or unknown contract gives exit code 2. [Rebuild the plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for the supported contract. A pipeline containing an incompatible component fails to load with exit code 3.
+## Supported versions
+
+A CLI supports its own contract and earlier patch versions of the same minor version. A CLI on
+`0.4.2` would load plugins built for `0.4.0`, `0.4.1` and `0.4.2`. Moonlit 6.2.0 has
+`moonlit:plugin@0.4.0`, the first patch of its minor version, so `0.4.0` is the only one it loads.
+
+| The plugin's contract | Loads | What to do |
+|---|---|---|
+| The CLI's own version | Yes | Nothing |
+| Earlier patch, same minor version | Yes | Nothing |
+| Newer than the CLI's, even by one patch | No | Upgrade the CLI |
+| Earlier minor version, such as `0.3.0` | No | [Rebuild the plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) |
+
+Both `moonlit plugin inspect` and `moonlit plugin publish` check the contract before running plugin
+code, and exit with code 2 for one that the CLI does not support. A pipeline containing such a component
+fails to load with exit code 3. For a newer contract, the message ends with `upgrade the CLI`.
+
+A patch version of the contract can only add imports:
+
+- a function or a type in an interface that the `plugin` world imports
+- another interface that the world imports
+
+Any other change raises the minor version, such as a changed or removed item, a new field or case
+on an existing type, a new export or another version of a WASI package. A released version never
+changes.
 
 ## The JSON boundary
 
