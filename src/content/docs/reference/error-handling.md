@@ -14,7 +14,7 @@ This page documents how `moonlit` reports failures: the exit codes it returns, h
 | `0` | Success. |
 | `1` | General or unexpected error (an internal engine failure, an I/O error unrelated to configuration, a missing home directory). |
 | `2` | Configuration error: an invalid or missing pipeline file, a YAML validation failure, an unknown plugin/middleware reference, a missing required grant or a bad CLI argument. |
-| `3` | Plugin load error: a plugin failed to resolve, download, verify, instantiate, or initialize, or targets an incompatible contract. |
+| `3` | Plugin load error: a plugin failed to resolve, download, verify, instantiate, or initialize, or targets a [contract the CLI does not support](./wit-contract.md#supported-versions). |
 | `4` | Pipeline execution error: a step without `continueOnError: true` failed, a step timed out, or the run was cancelled. A failure that `continueOnError` lets the run pass leaves the exit code unchanged, but the summary marks the run unsuccessful. |
 
 Both `run` and `validate` can exit with 1 if the engine fails to start. Validation skips the execution phase, so it can return 0, 1, 2 or 3.
@@ -48,7 +48,7 @@ The diagnostic code is `moonlit::config::unknown_plugin`. The span points at the
 
 ### JSON Mode
 
-With `--output json`, `run` and `validate` print a top-level diagnostic to stdout as one JSON object. When a diagnostic has a code, the object includes `code`. A contract mismatch also includes a `plugins` array identifying the affected plugins and contract versions. Argument parsing happens before the command runs, and other commands such as `plugin inspect` can report errors on stderr.
+With `--output json`, `run` and `validate` print a top-level diagnostic to stdout as one JSON object. When a diagnostic has a code, the object includes `code`. A contract mismatch also includes a `plugins` array. Each entry has the plugin's `name` and `url`, the contract it was `built_for`, and in `supports` the CLI's own contract, the newest one it [loads](./wit-contract.md#supported-versions). Argument parsing happens before the command runs, and other commands such as `plugin inspect` can report errors on stderr.
 
 ```json
 {"type":"error","message":"No plugin is declared with the alias 'gh'.","exit_code":2,"code":"moonlit::config::unknown_plugin"}
@@ -125,7 +125,11 @@ If a plugin asks for required permissions the file doesn't grant, `run` and `val
 
 **Symptom**: The plugin-resolution phase reports `failed to load plugin '<name>': ...` and the run stops with exit code `3`. The message says why: the plugin couldn't be pulled (`plugin not found`, `network error while resolving plugin`), its content digest didn't match, authentication failed (`authentication failed for registry`), the artifact isn't a Moonlit plugin (`not a Moonlit/wasm plugin artifact`), it failed to instantiate, or its `init` rejected the plugin-level `config:` (for example `GitHub token is not configured.`).
 
-A plugin built for a different contract also causes exit 3. Moonlit reports the mismatched plugins before it instantiates them. Choose compatible versions or [rebuild the components](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) for `moonlit:plugin@0.4.0`.
+A plugin built for a [contract the CLI does not support](./wit-contract.md#supported-versions) also causes exit 3. Moonlit reports all such plugins before it instantiates any. What to do depends on the plugin:
+
+- Built for a newer contract: upgrade the CLI.
+- From a registry: use the version the report suggests. [`moonlit doctor`](./cli.md#moonlit-doctor) can move to it.
+- Your own, built for an earlier minor version: [rebuild it](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin).
 
 **Fix**: Check registry credentials (`moonlit login <host>`), network access to the registry, that the referenced tag or digest exists, and that the plugin's `config:` block carries what it requires. With `--offline`, `offline: no cached plugin for <ref>` means that loading the plugin needed the network, which includes [a cached plugin whose tag was looked up too long ago](./plugin-system.md#the-content-cache).
 

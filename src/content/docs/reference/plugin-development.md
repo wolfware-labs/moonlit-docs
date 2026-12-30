@@ -28,8 +28,9 @@ wasm module). Alongside `moonlit-pdk`, a plugin crate needs `serde` (with the `d
 `serde_json`, and `schemars = "1"`; `moonlit plugin new` scaffolds all of this.
 
 Both crates follow semantic versioning and are versioned independently. A plugin has to
-target the contract your CLI accepts. [Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin)
-says which PDK to build against.
+target a [contract your CLI supports](./wit-contract.md#supported-versions).
+[Authoring a Plugin](../guide/advanced/custom-plugins.md#scaffold-a-new-plugin) says which PDK to build
+against.
 
 ## The `moonlit_plugin!` macro
 
