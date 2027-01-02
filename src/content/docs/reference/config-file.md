@@ -115,11 +115,13 @@ Each step within a stage has:
 | `condition` | string | No | An expression. The step is skipped unless it is `true`. If it cannot be evaluated, Moonlit logs a warning and skips the step. |
 | `haltIf` | string | No | An expression, evaluated only when the step succeeds. The pipeline stops cleanly when it is `true`. If it cannot be evaluated, the step fails. |
 | `continueOnError` | boolean | No, default `false` | Continue the pipeline if this step fails, instead of stopping. Must be `true` or `false` (case-insensitive); anything else fails with `Invalid continueOnError value: <value>. Expected 'true' or 'false'.` |
-| `cpuTimeLimit` | duration | No, default `15m` | How long the plugin may run during this step, measured on the clock. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. Waits for a program, the network or a timer do not count. This is not a cap on CPU usage: a delay while the plugin is running, such as on a busy machine, counts too, so leave room. |
+| `cpuTimeLimit` | duration | No, default `15m` | How much CPU time the plugin may use during this step. Use a positive duration such as `90s`, `20m` or `"1h 30m"`. This is not a cap on CPU usage. |
 | `config` | map\<string, any\> | No | Step-level configuration, merged over the accumulated configuration and `$(...)`-substituted at run time. |
 
 Time limits and failures also work like this:
 
+- The CPU time limit counts work on the threads that run the plugin: its own code and what Moonlit does for it there.
+- Waiting does not count, whether for a program, the network, a timer or a free processor on a busy machine. Work on other threads and in the programs the plugin starts does not count either.
 - Each call made while a plugin loads has the same 15-minute limit, and no setting changes it. A plugin that reaches it there fails to load, so no step runs, `continueOnError` does not apply and `moonlit` ends with [exit code 3](./error-handling.md#exit-codes).
 - If a plugin crashes or reaches its CPU time limit, later steps that use it fail too.
 - An expired `--step-timeout` stops the run even with `continueOnError: true`.
